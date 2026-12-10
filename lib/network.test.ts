@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
+  getNetworkBannerMeta,
   isMetricSupportedOnNetwork,
+  parseNetworkDeepLink,
   resolveDashboardNetwork,
   resolveHubbleDataset,
   toProvenanceNetwork,
@@ -62,5 +64,40 @@ describe("dashboard network", () => {
     assert.equal(isMetricSupportedOnNetwork("ops", "testnet"), true);
     assert.equal(isMetricSupportedOnNetwork("usdc", "testnet"), false);
     assert.equal(isMetricSupportedOnNetwork("usdc", "mainnet"), true);
+  });
+
+  it("validates deep-link network parameters and blocks invalid or mixed links", () => {
+    const plain = parseNetworkDeepLink("?period=7d");
+    assert.equal(plain.network, "mainnet");
+    assert.equal(plain.fellBack, false);
+    assert.equal(plain.warning, null);
+
+    const testnet = parseNetworkDeepLink("?network=TESTNET");
+    assert.equal(testnet.network, "testnet");
+    assert.equal(testnet.fellBack, false);
+
+    const mixed = parseNetworkDeepLink("?network=mainnet&network=testnet");
+    assert.equal(mixed.network, "mainnet");
+    assert.equal(mixed.fellBack, true);
+    assert.equal(mixed.reason, "mixed");
+    assert.ok(mixed.warning?.includes("Mixed network"));
+
+    const commaMixed = parseNetworkDeepLink("?network=mainnet,testnet");
+    assert.equal(commaMixed.network, "mainnet");
+    assert.equal(commaMixed.reason, "mixed");
+
+    const invalid = parseNetworkDeepLink("?network=futurenet");
+    assert.equal(invalid.network, "mainnet");
+    assert.equal(invalid.fellBack, true);
+    assert.equal(invalid.reason, "invalid");
+    assert.ok(invalid.warning?.includes("futurenet"));
+  });
+
+  it("returns fixture testnet pack metadata for testnet banners", () => {
+    assert.equal(getNetworkBannerMeta("mainnet", "fixture").visible, false);
+    const meta = getNetworkBannerMeta("testnet", "fixture");
+    assert.equal(meta.visible, true);
+    assert.equal(meta.badge, "TESTNET");
+    assert.equal(meta.packLabel, "Fixture testnet pack");
   });
 });

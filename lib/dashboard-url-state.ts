@@ -1,4 +1,5 @@
 import { isValidPeriod } from "@/lib/periods";
+import { parseNetworkDeepLink } from "@/lib/network";
 import type { DashboardMetricId, Period, TreemapNode } from "@/lib/types";
 import type { ChartViewId, TreemapViewId } from "@/lib/constants";
 import { CHART_VIEWS, TREEMAP_VIEWS } from "@/lib/constants";
@@ -91,6 +92,7 @@ export type DashboardUrlState = {
   searchQuery?: string;
   comparePeriod?: Period;
   network?: "mainnet" | "testnet";
+  networkWarning?: string;
   flowMode?: "graph" | "table";
   egoAddress?: string;
   /**
@@ -127,8 +129,13 @@ export function parseDashboardUrlSearch(
   if (view === "flow") next.chartView = "flow";
   else if (isValidTreemapView(view)) next.view = view;
 
-  const network = params.get("network");
-  if (network === "mainnet" || network === "testnet") next.network = network;
+  const parsedNetwork = parseNetworkDeepLink(search);
+  if (parsedNetwork.explicit) {
+    next.network = parsedNetwork.network;
+  }
+  if (parsedNetwork.warning) {
+    next.networkWarning = parsedNetwork.warning;
+  }
 
   const flowMode = params.get("flowMode");
   if (flowMode === "graph" || flowMode === "table") next.flowMode = flowMode;

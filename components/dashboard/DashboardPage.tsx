@@ -37,6 +37,7 @@ import { WatchlistPanel } from "@/components/dashboard/WatchlistPanel";
 import { SnapshotBanner } from "@/components/dashboard/SnapshotBanner";
 import { SnapshotShareControls } from "@/components/dashboard/SnapshotShareControls";
 import { NetworkSelector } from "@/components/dashboard/NetworkSelector";
+import { NetworkBanner } from "@/components/dashboard/NetworkBanner";
 import { KeyboardShortcuts } from "@/components/dashboard/KeyboardShortcuts";
 import { AnomalyBanner } from "@/components/dashboard/AnomalyBanner";
 import { WhatChangedCard } from "@/components/dashboard/WhatChangedCard";
@@ -149,6 +150,7 @@ function DashboardContent() {
       <AnomalyBannerHost />
       <WhatChangedCard />
 
+      <NetworkBanner />
       <ActivityErrorBanner />
       <HorizonFallbackNotice />
 

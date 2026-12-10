@@ -62,6 +62,8 @@ interface DashboardContextValue {
   setMetric: (metric: DashboardMetricId) => void;
   network: import("@/lib/network").DashboardNetworkId;
   setNetwork: (network: import("@/lib/network").DashboardNetworkId) => void;
+  networkWarning?: string | null;
+  dismissNetworkWarning?: () => void;
   data?: ActivityVisualizationResponse;
   isLoading: boolean;
   isError: boolean;
@@ -204,6 +206,7 @@ export function DashboardProvider({
   const [metric, setMetricState] = useState<DashboardMetricId>("ops");
   const [network, setNetworkState] =
     useState<import("@/lib/network").DashboardNetworkId>("mainnet");
+  const [networkWarning, setNetworkWarning] = useState<string | null>(null);
   const [selectedNode, setSelectedNode] = useState<SelectedNode | null>(null);
   const [activeLevelPath, setActiveLevelPath] = useState<TreemapNode[]>([]);
   const [focusRequest, setFocusRequest] = useState<SearchResult | null>(null);
@@ -252,6 +255,7 @@ export function DashboardProvider({
         setChartViewState("flow");
       }
       if (parsed.network) setNetworkState(parsed.network);
+      if (parsed.networkWarning) setNetworkWarning(parsed.networkWarning);
       if (parsed.flowMode) setFlowMode(parsed.flowMode);
       if (parsed.egoAddress) setEgoAddress(parsed.egoAddress);
       const query = new URLSearchParams(window.location.search).get("q");
@@ -319,6 +323,7 @@ export function DashboardProvider({
       setActiveLevelPath([]);
       setFocusRequest(null);
       pendingPathSegments.current = null;
+      setNetworkWarning(null);
       setNetworkState(next);
     },
     [readOnly],
@@ -444,6 +449,8 @@ export function DashboardProvider({
       setMetric: handleSetMetric,
       network,
       setNetwork: handleSetNetwork,
+      networkWarning,
+      dismissNetworkWarning: () => setNetworkWarning(null),
       data: readOnly ? frozen?.data : query.data,
       isLoading: readOnly ? false : query.isLoading,
       isError: readOnly ? false : query.isError,
@@ -486,6 +493,7 @@ export function DashboardProvider({
       metric,
       handleSetMetric,
       network,
+      networkWarning,
       handleSetNetwork,
       query.data,
       query.isLoading,
