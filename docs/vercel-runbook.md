@@ -106,6 +106,9 @@ If `GCP_SERVICE_ACCOUNT_KEY` is missing or corrupted:
 ### Daily BigQuery burn budget
 `GET /api/health?type=readiness` includes `checks.bytesBilled.dailyBudgetBytes`, `dailyUsedBytes`, `dailyRemainingBytes`, and `dailyBudgetStatus` (`ok` | `soft_warn` | `over`). Soft warnings degrade readiness without taking down core activity. Set `BIGQUERY_DAILY_BUDGET_HARD_FAIL=true` only when operators want optional enrichments to stop once the daily ceiling is crossed. The overview dashboard renders the same numbers as a burn line.
 
+### Heavy Custom Range Dry-Run Estimate Gate
+Custom ranges spanning more than 14 days (`HEAVY_CUSTOM_RANGE_DAYS`) query `/api/hubble/dry-run?start=...&end=...` before applying. When `totalBytesProcessed` (or the fixture sample estimate) exceeds `BIGQUERY_MAX_BYTES_BILLED` (`1 GB` default), `CustomDateRangePicker` displays the estimated scan size and soft limit and requires explicit user confirmation (**Run anyway** vs **Cancel query**), preventing accidental expensive scans.
+
 ### Data-Staleness Verification
 Hubble data updates in intraday batches on BigQuery. To verify data freshness:
 1. Fetch `/api/activity?period=1d`.
