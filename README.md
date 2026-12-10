@@ -878,7 +878,7 @@ To add wallet or dApp labels, edit [`data/entities.json`](data/entities.json) or
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, fixture mode, and PR expectations.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, fixture mode, the [good-first-issue playbook](CONTRIBUTING.md#good-first-issue-playbook), and PR expectations.
 
 ### Running Smoke Checks
 
