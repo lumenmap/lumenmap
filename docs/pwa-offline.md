@@ -11,6 +11,7 @@ LumenMap includes an installable Progressive Web App (PWA) shell and offline cac
    - The freshness indicator displays a distinct `cached` freshness chip (`data-testid="freshness-cached-chip"`).
    - The exact upstream data watermark (`sourceTimestamp`) is preserved and displayed.
 4. **Visual Token Compliance**: Uses LumenMap dark theme visual tokens (`bg-surface-soft`, `text-amber-300`, `border-border`, `bg-background`).
+5. **Non-Blocking Update Prompt**: When a new service worker finishes installing in the background (`waiting` state) while a client session is active, LumenMap displays an accessible `Update available` toast (`data-testid="sw-update-prompt"`). Choosing **Reload to update** sends `{ type: "SKIP_WAITING" }` to the waiting worker and reloads once `controllerchange` fires; choosing **Dismiss** (or pressing `Escape`) suppresses the prompt for that update version in `sessionStorage` until a newer version arrives. When the service worker is disabled (`NEXT_PUBLIC_DISABLE_SW=true` or dev mode without `NEXT_PUBLIC_ENABLE_SW`), the prompt stays disabled.
 
 ---
 
