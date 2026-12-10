@@ -81,6 +81,8 @@ interface DashboardContextValue {
   selectSearchResult: (result: SearchResult) => void;
   flowMode: "graph" | "table";
   setFlowMode: (mode: "graph" | "table") => void;
+  filterPresetId?: string | null;
+  setFilterPresetId?: (id: string | null) => void;
   egoAddress: string | null;
   setEgoAddress: (address: string | null) => void;
   /** True when the dashboard is showing a frozen /s/:id snapshot. */
@@ -212,6 +214,7 @@ export function DashboardProvider({
   );
   const [searchQuery, setSearchQueryState] = useState("");
   const [flowMode, setFlowMode] = useState<"graph" | "table">("graph");
+  const [filterPresetId, setFilterPresetId] = useState<string | null>(null);
   const [egoAddress, setEgoAddress] = useState<string | null>(null);
   const pendingPathSegments = useRef<string[] | null>(null);
   const selectionApplied = useRef(false);
@@ -253,6 +256,7 @@ export function DashboardProvider({
       }
       if (parsed.network) setNetworkState(parsed.network);
       if (parsed.flowMode) setFlowMode(parsed.flowMode);
+      if (parsed.filterPreset) setFilterPresetId(parsed.filterPreset);
       if (parsed.egoAddress) setEgoAddress(parsed.egoAddress);
       const query = new URLSearchParams(window.location.search).get("q");
       if (query) setSearchQueryState(query);
@@ -374,6 +378,7 @@ export function DashboardProvider({
       comparePeriod,
       network,
       flowMode,
+      filterPreset: filterPresetId,
       egoAddress,
       treemapDiff,
     });
@@ -389,7 +394,7 @@ export function DashboardProvider({
         `${window.location.pathname}${next}`,
       );
     }
-  }, [urlReady, period, metric, treemapView, chartView, visualization, searchQuery, activeLevelPath, comparePeriod, network, flowMode, egoAddress, treemapDiff]);
+  }, [urlReady, period, metric, treemapView, chartView, visualization, searchQuery, activeLevelPath, comparePeriod, network, flowMode, filterPresetId, egoAddress, treemapDiff]);
 
   const selectSearchResult = useCallback(
     (result: SearchResult) => {
@@ -464,6 +469,8 @@ export function DashboardProvider({
       selectSearchResult,
       flowMode,
       setFlowMode,
+      filterPresetId,
+      setFilterPresetId,
       egoAddress,
       setEgoAddress,
       readOnly,
@@ -500,6 +507,7 @@ export function DashboardProvider({
       searchQuery,
       selectSearchResult,
       flowMode,
+      filterPresetId,
       egoAddress,
       readOnly,
       frozen,

@@ -92,6 +92,7 @@ export type DashboardUrlState = {
   comparePeriod?: Period;
   network?: "mainnet" | "testnet";
   flowMode?: "graph" | "table";
+  filterPreset?: string;
   egoAddress?: string;
   /**
    * Treemap period-over-period diff overlay (issue #447). Encoded as
@@ -138,6 +139,11 @@ export function parseDashboardUrlSearch(
     next.egoAddress = egoAddress;
   }
 
+  const preset = params.get("preset");
+  if (preset && /^[a-zA-Z0-9_-]{1,48}$/.test(preset)) {
+    next.filterPreset = preset;
+  }
+
   if (params.get("diff") === "1" || params.get("diff") === "true") {
     next.treemapDiff = true;
   }
@@ -158,6 +164,7 @@ export function writeDashboardUrlSearch(input: {
   comparePeriod?: Period | null;
   network?: "mainnet" | "testnet";
   flowMode?: "graph" | "table" | null;
+  filterPreset?: string | null;
   egoAddress?: string | null;
   chartView?: ChartViewId;
   searchQuery?: string;
@@ -190,6 +197,12 @@ export function writeDashboardUrlSearch(input: {
 
   if (input.egoAddress) params.set("ego", input.egoAddress);
   else params.delete("ego");
+
+  if (input.filterPreset && /^[a-zA-Z0-9_-]{1,48}$/.test(input.filterPreset)) {
+    params.set("preset", input.filterPreset);
+  } else {
+    params.delete("preset");
+  }
 
   if (input.treemapDiff) params.set("diff", "1");
   else params.delete("diff");

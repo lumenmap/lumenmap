@@ -24,6 +24,8 @@ import { TreemapViewSelector } from "@/components/dashboard/TreemapViewSelector"
 import { TreemapMetricSelector } from "@/components/dashboard/TreemapMetricSelector";
 import { TreemapDiffToggle } from "@/components/dashboard/TreemapDiffToggle";
 import { TreemapDiffLegend } from "@/components/dashboard/TreemapDiffLegend";
+import { FilterPresetsControls } from "@/components/dashboard/FilterPresetsControls";
+import type { FilterPreset } from "@/lib/filter-presets";
 import { ViewSwitcher } from "@/components/dashboard/ViewSwitcher";
 import { FlowViewSection } from "@/components/dashboard/FlowViewSection";
 import { Button } from "@/components/ui/button";
@@ -68,9 +70,9 @@ function toChartNode(node: TreemapNode<number | string>): TreemapNode {
 function filterTreemap(
   root: TreemapNode,
   excludedCategories: Set<string>,
-  selectedTag: ProtocolTag | null,
+  selectedTags: Set<ProtocolTag>,
 ): TreemapNode {
-  if (excludedCategories.size === 0 && !selectedTag) return root;
+  if (excludedCategories.size === 0 && selectedTags.size === 0) return root;
 
   const filterNode = (node: TreemapNode): TreemapNode | null => {
     const category = node.meta?.category;
@@ -87,7 +89,7 @@ function filterTreemap(
       if (filteredChildren.length > 0 || node.meta?.type === "root") {
         return {
           ...node,
-          ...(selectedTag ? {
+          ...(selectedTags.size > 0 ? {
             value: filteredChildren.reduce((sum, child) => sum + (child.value ?? 0), 0),
             meta: { ...node.meta, childCount: filteredChildren.length, coverage: undefined },
           } : {}),
@@ -95,7 +97,7 @@ function filterTreemap(
         };
       }
 
-      if (selectedTag) return null;
+      if (selectedTags.size > 0) return null;
 
       const val = node.value ?? node.meta?.opCount ?? 0;
       if (val === 0) return null;
@@ -106,10 +108,11 @@ function filterTreemap(
       return null;
     }
 
-    if (selectedTag && (
-      !["account", "contract", "protocol"].includes(node.meta?.type ?? "") ||
-      (node.meta?.tag ?? "other") !== selectedTag
-    )) {
+    if (
+      selectedTags.size > 0 &&
+      (!["account", "contract", "protocol"].includes(node.meta?.type ?? "") ||
+        !selectedTags.has((node.meta?.tag ?? "other") as ProtocolTag))
+    ) {
       return null;
     }
 
@@ -165,18 +168,22 @@ export function NetworkTreemap() {
     previousData,
     previousLoading,
     previousError,
+    readOnly,
+    filterPresetId,
+    setFilterPresetId,
   } = useDashboard();
   const isFlowView = chartView === "flow" && flowViewEnabled;
   const chartPanelId = "network-chart-panel";
   const [excludedCategories, setExcludedCategories] = useState<Set<string>>(
     new Set(),
   );
-  const [selectedTag, setSelectedTag] = useState<ProtocolTag | null>(null);
+  const [selectedTags, setSelectedTags] = useState<Set<ProtocolTag>>(new Set());
   const showTagFilters = metric === "protocol_tvl" || treemapView === "actors" || treemapView === "actors_dest";
-  const filtersActive = excludedCategories.size > 0 || (showTagFilters && selectedTag !== null);
+  const filtersActive = excludedCategories.size > 0 || (showTagFilters && selectedTags.size > 0);
 
   const toggleCategory = (key: string) => {
     setActiveLevelPath([]);
+    setFilterPresetId?.(null);
     setExcludedCategories((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
@@ -185,9 +192,31 @@ export function NetworkTreemap() {
     });
   };
 
+  const toggleTag = (tag: ProtocolTag | null) => {
+    setActiveLevelPath([]);
+    setFilterPresetId?.(null);
+    if (tag === null) {
+      setSelectedTags(new Set());
+      return;
+    }
+    setSelectedTags((prev) => {
+      const next = new Set(prev);
+      if (next.has(tag)) next.delete(tag);
+      else next.add(tag);
+      return next;
+    });
+  };
+
+  const handleApplyPreset = (preset: FilterPreset) => {
+    setExcludedCategories(new Set(preset.excludedCategories));
+    setSelectedTags(new Set(preset.protocolTags));
+    setActiveLevelPath([]);
+  };
+
   const resetFilters = () => {
     setExcludedCategories(new Set());
-    setSelectedTag(null);
+    setSelectedTags(new Set());
+    setFilterPresetId?.(null);
     setActiveLevelPath([]);
   };
 
@@ -222,9 +251,9 @@ export function NetworkTreemap() {
     return filterTreemap(
       activeTreemap,
       metric === "protocol_tvl" ? new Set() : excludedCategories,
-      showTagFilters ? selectedTag : null,
+      showTagFilters ? selectedTags : new Set(),
     );
-  }, [activeTreemap, excludedCategories, metric, selectedTag, showTagFilters]);
+  }, [activeTreemap, excludedCategories, metric, selectedTags, showTagFilters]);
   const isEmpty = !!filteredTreemap && !filteredTreemap.children?.length;
 
   const filterAnnouncement =
@@ -232,7 +261,7 @@ export function NetworkTreemap() {
       ? "All categories visible"
       : `Excluded categories: ${[...excludedCategories].join(", ")}`;
   const tagAnnouncement = showTagFilters
-    ? `; protocol tag: ${selectedTag ? protocolTags[selectedTag] : "all"}`
+    ? `; protocol tag: ${selectedTags.size > 0 ? Array.from(selectedTags).map((t) => protocolTags[t]).join(", ") : "all"}`
     : "";
 
   const activeViewLabel =
@@ -385,22 +414,31 @@ export function NetworkTreemap() {
         {showTagFilters && !isFlowView ? (
           <div role="group" aria-label="Protocol tags" className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-zinc-500">Protocol tag</span>
-            {([null, ...Object.keys(protocolTags)] as (ProtocolTag | null)[]).map((tag) => (
-              <button
-                key={tag ?? "all"}
-                type="button"
-                aria-label={`${tag ? protocolTags[tag] : "All"} protocol tag filter`}
-                aria-pressed={selectedTag === tag}
-                onClick={() => {
-                  setSelectedTag(tag);
-                  setActiveLevelPath([]);
-                }}
-                className={`rounded-full border px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20 ${selectedTag === tag ? "border-white/30 bg-white/20 text-white" : "border-white/10 bg-white/5 text-zinc-400 hover:bg-white/10"}`}
-              >
-                {tag ? protocolTags[tag] : "All"}
-              </button>
-            ))}
+            {([null, ...Object.keys(protocolTags)] as (ProtocolTag | null)[]).map((tag) => {
+              const pressed = tag === null ? selectedTags.size === 0 : selectedTags.has(tag);
+              return (
+                <button
+                  key={tag ?? "all"}
+                  type="button"
+                  aria-label={`${tag ? protocolTags[tag] : "All"} protocol tag filter`}
+                  aria-pressed={pressed}
+                  onClick={() => toggleTag(tag)}
+                  className={`rounded-full border px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20 ${pressed ? "border-white/30 bg-white/20 text-white" : "border-white/10 bg-white/5 text-zinc-400 hover:bg-white/10"}`}
+                >
+                  {tag ? protocolTags[tag] : "All"}
+                </button>
+              );
+            })}
           </div>
+        ) : null}
+        {!isFlowView && !readOnly ? (
+          <FilterPresetsControls
+            excludedCategories={excludedCategories}
+            selectedTags={selectedTags}
+            activePresetId={filterPresetId ?? null}
+            onApplyPreset={handleApplyPreset}
+            onSelectPresetId={(id) => setFilterPresetId?.(id)}
+          />
         ) : null}
         {!isFlowView && diffActive && previousData && !filtersActive ? (
           <TreemapDiffLegend />
@@ -436,7 +474,7 @@ export function NetworkTreemap() {
             <ActivityRetryButton testId="treemap-retry" />
           </div>
         ) : (
-          <div key={`${period}-${treemapView}-${metric}-${[...excludedCategories].join(",")}-${selectedTag}`} className={CHART_FRAME_CLASS}>
+          <div key={`${period}-${treemapView}-${metric}-${[...excludedCategories].join(",")}-${[...selectedTags].sort().join(",") || "all"}`} className={CHART_FRAME_CLASS}>
             {!isEmpty ? (
               <D3Treemap
                 root={filteredTreemap}
