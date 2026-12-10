@@ -2,6 +2,11 @@ import type { ActivityVisualizationResponse, Period, TreemapNode } from "@/lib/t
 import type { TreemapViewId } from "@/lib/constants";
 import { EXPORT_THEME_TOKENS, recolorSvgMarkupForExportTheme, type ExportTheme } from "@/lib/export-theme";
 
+import {
+  resolvePngExportDimensions,
+  type PngExportPresetId,
+} from "@/lib/export-presets";
+
 export interface ExportMetadata {
   metric: string;
   unit: string;
@@ -18,12 +23,14 @@ export function generateSafeFilename(
   metric: string,
   period: Period,
   extension: string,
-  timestamp?: string
+  timestamp?: string,
+  presetId?: PngExportPresetId,
 ): string {
   const safeMetric = metric.toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
   const safePeriod = period.replace(/[^a-z0-9]/g, "");
   const datePart = timestamp || new Date().toISOString().slice(0, 10).replace(/-/g, "");
-  return `${prefix}-${safeMetric}-${safePeriod}-${datePart}.${extension}`;
+  const presetSlug = presetId ? `-${presetId}` : "";
+  return `${prefix}-${safeMetric}-${safePeriod}${presetSlug}-${datePart}.${extension}`;
 }
 
 export function buildExportMetadata(
@@ -55,8 +62,9 @@ export function exportSvgToPng(
   svgElement: SVGSVGElement,
   filename: string,
   scale: number = 2,
-  theme: ExportTheme = "dark"
-): Promise<void> {
+  theme: ExportTheme = "dark",
+  options?: { presetId?: PngExportPresetId; maxPixels?: number },
+): Promise<{ width: number; height: number; pixelRatio: number }> {
   return new Promise((resolve, reject) => {
     try {
       const serializer = new XMLSerializer();
@@ -68,12 +76,37 @@ export function exportSvgToPng(
         svgString = svgString.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
       }
 
-      const width = svgElement.width.baseVal.value || 800;
-      const height = svgElement.height.baseVal.value || 600;
+      const srcWidth = svgElement.width?.baseVal?.value || 800;
+      const srcHeight = svgElement.height?.baseVal?.value || 600;
+
+      let width: number;
+      let height: number;
+      let pixelRatio = scale;
+
+      if (options?.presetId) {
+        const resolved = resolvePngExportDimensions({
+          presetId: options.presetId,
+          svgWidth: srcWidth,
+          svgHeight: srcHeight,
+          devicePixelRatio:
+            typeof window !== "undefined" ? window.devicePixelRatio : scale,
+          maxPixels: options.maxPixels,
+        });
+        if (!resolved.ok) {
+          reject(new Error(resolved.error));
+          return;
+        }
+        width = resolved.width;
+        height = resolved.height;
+        pixelRatio = resolved.pixelRatio;
+      } else {
+        width = Math.floor(srcWidth * scale);
+        height = Math.floor(srcHeight * scale);
+      }
 
       const canvas = document.createElement("canvas");
-      canvas.width = Math.floor(width * scale);
-      canvas.height = Math.floor(height * scale);
+      canvas.width = width;
+      canvas.height = height;
       const ctx = canvas.getContext("2d", { alpha: true });
 
       if (!ctx) {
@@ -104,7 +137,7 @@ export function exportSvgToPng(
           link.click();
           document.body.removeChild(link);
           URL.revokeObjectURL(link.href);
-          resolve();
+          resolve({ width, height, pixelRatio });
         }, "image/png");
       };
 
