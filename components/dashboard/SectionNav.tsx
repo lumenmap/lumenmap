@@ -3,12 +3,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { getMessage, type MessageKey } from "@/lib/i18n/messages";
 
-const sections = [
-  { href: "/overview", label: "Overview" },
-  { href: "/treemap", label: "Treemap" },
-  { href: "/flow", label: "Flow" },
-  { href: "/flow/corridors", label: "Corridors" },
+const sections: ReadonlyArray<{ href: string; key: MessageKey }> = [
+  { href: "/overview", key: "nav.overview" },
+  { href: "/treemap", key: "nav.treemap" },
+  { href: "/flow", key: "nav.flow" },
+  { href: "/flow/corridors", key: "nav.corridors" },
 ];
 
 export function SectionNav() {
@@ -21,7 +22,7 @@ export function SectionNav() {
           href={s.href}
           className={`text-sm font-medium ${pathname === s.href ? "text-white" : "text-zinc-400 hover:text-white"}`}
         >
-          {s.label}
+          {getMessage(s.key)}
         </Link>
       ))}
     </nav>

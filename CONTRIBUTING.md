@@ -540,6 +540,14 @@ data: {"epoch":1774191600000,"generatedAt":"2026-10-22T14:40:00.000Z","keys":["a
 
 ## Pull request expectations
 
+### Internationalization (i18n) Message Catalog
+
+Core dashboard chrome strings (navigation, period controls, error messages, and export labels) live in [`lib/i18n/messages.ts`](lib/i18n/messages.ts) (`EN_MESSAGES`). To add a new locale:
+
+1. Expand `LocaleId` in `lib/i18n/messages.ts` and register a full `MessageCatalog` object matching `MessageKey`.
+2. Ensure `npm test` (`lib/i18n/messages.test.ts`) verifies all `REQUIRED_MESSAGE_KEYS` are non-empty.
+3. No runtime i18n library is added, keeping client bundle overhead negligible (~2 KB plain catalog object).
+
 - **Title:** Short and specific, under 70 characters. Bad: `Updates`. Good: `Add fixture mode for credential-free development`.
 - **Description:** Explain what changed and why. Mention the issue it closes with `Closes #<number>`.
 - **Scope:** Keep PRs small and focused. A PR that does one thing is faster to review and easier to revert.

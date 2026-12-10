@@ -5,6 +5,7 @@ import { PERIOD_OPTIONS, parseCustomPeriod } from "@/lib/periods";
 import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/components/dashboard/DashboardProvider";
 import { CustomDateRangePicker } from "@/components/dashboard/CustomDateRangePicker";
+import { getMessage } from "@/lib/i18n/messages";
 import type { Period } from "@/lib/types";
 
 export function PeriodSelector() {
@@ -59,7 +60,7 @@ export function PeriodSelector() {
       <div
         ref={groupRef}
         role="radiogroup"
-        aria-label="Time period"
+        aria-label={getMessage("period.ariaLabel")}
         className="flex flex-wrap gap-2"
         onKeyDown={handleKeyDown}
       >
@@ -84,9 +85,9 @@ export function PeriodSelector() {
             size="sm"
             tabIndex={isCustomPeriod ? 0 : -1}
             onClick={() => setShowCustomPicker(!showCustomPicker)}
-            title={customLabel ?? "Select custom date range"}
+            title={customLabel ?? getMessage("period.customTitle")}
           >
-            {customLabel ?? "Custom"}
+            {customLabel ?? getMessage("period.custom")}
           </Button>
           {showCustomPicker && (
             <CustomDateRangePicker
@@ -97,7 +98,7 @@ export function PeriodSelector() {
         </div>
       </div>
       <label className="flex items-center justify-end gap-2 text-xs text-text-secondary">
-        Compare with
+        {getMessage("period.compareWith")}
         <select
           value={comparePeriod ?? ""}
           onChange={(event) =>
@@ -107,7 +108,7 @@ export function PeriodSelector() {
           }
           className="rounded-md border border-border bg-background px-2 py-1.5 text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
-          <option value="">Off</option>
+          <option value="">{getMessage("period.compareOff")}</option>
           {PERIOD_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}

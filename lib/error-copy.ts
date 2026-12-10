@@ -1,4 +1,5 @@
 import type { ErrorCode } from "@/lib/types";
+import { getMessage, type LocaleId } from "@/lib/i18n/messages";
 
 export interface ErrorCopy {
   title: string;
@@ -7,51 +8,51 @@ export interface ErrorCopy {
   showRetry: boolean;
 }
 
-export function getErrorCopy(code: ErrorCode): ErrorCopy {
+export function getErrorCopy(code: ErrorCode, locale: LocaleId = "en"): ErrorCopy {
   switch (code) {
     case "CREDENTIALS_MISSING":
       return {
-        title: "Credentials Not Configured",
-        message: "BigQuery credentials are not configured.",
-        hint: "Set GOOGLE_APPLICATION_CREDENTIALS or GCP_SERVICE_ACCOUNT_KEY in your environment.",
+        title: getMessage("errors.credentialsMissing.title", locale),
+        message: getMessage("errors.credentialsMissing.message", locale),
+        hint: getMessage("errors.credentialsMissing.hint", locale),
         showRetry: false,
       };
     case "UPSTREAM_QUERY_FAILED":
       return {
-        title: "Query Failed",
-        message: "Failed to query upstream data source.",
-        hint: "The data source may be temporarily unavailable. Please try again.",
+        title: getMessage("errors.upstreamQueryFailed.title", locale),
+        message: getMessage("errors.upstreamQueryFailed.message", locale),
+        hint: getMessage("errors.upstreamQueryFailed.hint", locale),
         showRetry: true,
       };
     case "LIMIT_EXCEEDED":
       return {
-        title: "Query Limit Exceeded",
-        message: "The query exceeded the configured cost limit.",
-        hint: "Try narrowing the time range or filters to reduce data usage.",
+        title: getMessage("errors.limitExceeded.title", locale),
+        message: getMessage("errors.limitExceeded.message", locale),
+        hint: getMessage("errors.limitExceeded.hint", locale),
         showRetry: false,
       };
     case "INTERNAL_ERROR":
       return {
-        title: "Unexpected Error",
-        message: "An unexpected error occurred.",
-        hint: "Please try again later.",
+        title: getMessage("errors.internal.title", locale),
+        message: getMessage("errors.internal.message", locale),
+        hint: getMessage("errors.internal.hint", locale),
         showRetry: true,
       };
     case "INVALID_PERIOD":
     case "INVALID_NETWORK":
     case "INVALID_DATA_SOURCE":
       return {
-        title: "Invalid Request",
-        message: "The request parameters are invalid.",
-        hint: "Check your request parameters and try again.",
+        title: getMessage("errors.invalidRequest.title", locale),
+        message: getMessage("errors.invalidRequest.message", locale),
+        hint: getMessage("errors.invalidRequest.hint", locale),
         showRetry: false,
       };
     default: {
       const _exhaustiveCheck: never = code;
       return {
-        title: "Unexpected Error",
-        message: "An unexpected error occurred.",
-        hint: "Please try again later.",
+        title: getMessage("errors.internal.title", locale),
+        message: getMessage("errors.internal.message", locale),
+        hint: getMessage("errors.internal.hint", locale),
         showRetry: true,
       };
     }
