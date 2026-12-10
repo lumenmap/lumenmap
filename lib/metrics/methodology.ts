@@ -18,6 +18,7 @@ export type MethodologySectionId =
   | "soroban-share"
   | "soroban-fees"
   | "network-fee-pressure"
+  | "fee-burn-estimate"
   | "top-category"
   | "operation-categories"
   | "time-basis"
@@ -385,6 +386,30 @@ export const METHODOLOGY_SECTIONS: MethodologySection[] = [
     limitations: [
       "Recent intervals can under-report until the next Hubble refresh.",
       "API responses may be cached for several minutes server-side.",
+    ],
+  },
+  {
+    id: "fee-burn-estimate",
+    title: "XLM fee-burn estimate",
+    summary:
+      "Estimated XLM directed into the Stellar network fee pool over the selected period from observed classic per-operation p95 fees and Soroban non-refundable resource fee stats.",
+    unit: "XLM (stroops / 10,000,000)",
+    aggregation:
+      "Sums aligned hourly or daily buckets: `(classic p95 stroops/op * non-Soroban ops) + (Soroban avg non-refundable stroops/tx * estimated Soroban txs)` converted at `10,000,000 stroops = 1 XLM`.",
+    timeBasis: "Same selected UTC buckets as Network fee pressure.",
+    source:
+      "Derived strictly from `/api/network-fee-pressure` (`history_transactions`, `hourly_soroban_fee_agg_contract`) and `/api/v1/activity` timeseries buckets.",
+    inclusions: [
+      "Observed classic charged fee p95 estimates scaled by classic operations",
+      "Soroban non-refundable resource fee averages when reported",
+    ],
+    exclusions: [
+      "Refundable Soroban resource fee deposits",
+      "XLM emission / inflation schedules or USD price conversions",
+    ],
+    limitations: [
+      "Using p95 per-operation fees for classic activity provides an upper-bound approximation rather than exact ledger `SUM(fee_charged)`.",
+      "When either fee series is missing in the active view, the estimate degrades to Partial or Unavailable without inventing columns.",
     ],
   },
 ];
