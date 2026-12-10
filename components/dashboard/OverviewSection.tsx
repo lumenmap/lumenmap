@@ -24,6 +24,7 @@ export function OverviewSection() {
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-3 py-6 sm:px-6 lg:px-8">
       <header className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0 space-y-3">
+          <h1 className="sr-only">Stellar Network Overview</h1>
           <div className="flex flex-wrap items-center gap-3">
             {/* Header logo etc can be added here if needed */}
           </div>

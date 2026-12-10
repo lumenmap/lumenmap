@@ -29,8 +29,13 @@ jobs:
       - name: Build app
         run: npm run build
 
+      - name: Run accessibility audit on key routes
+        run: npm run test:a11y
+        env:
+          CI: "true"
+
       - name: Run e2e suite (headless, deterministic fixture data)
-        run: npm run test:e2e
+        run: npm run test:e2e -- --grep-invert "Accessibility audit"
         env:
           CI: "true"
 

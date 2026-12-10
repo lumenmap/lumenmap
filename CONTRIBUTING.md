@@ -120,9 +120,12 @@ You can demo and develop the Flow visualization without GCP credentials or BigQu
    ```bash
    npm run test:fixtures      # verifies fixture mode resolution and activity response
    npm run test:unit          # runs component unit tests (including FlowDataTable.test.tsx)
+   npm run test:a11y          # runs accessibility audit across Overview, Treemap, and Methodology
    npm run test:visual        # executes visual regression checks for Flow view
    npm run lint               # ensures linting passes
    ```
+
+   Temporary exceptions in [`lib/a11y/audit-policy.ts`](lib/a11y/audit-policy.ts) (`A11Y_ALLOWLIST`) require a descriptive `rationale` comment explaining the remediation path.
 
 ### Live mode (requires GCP)
 
