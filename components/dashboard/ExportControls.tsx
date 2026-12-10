@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/components/dashboard/DashboardProvider";
 import { copyText } from "@/lib/clipboard";
 import { buildMarkdownFromActivity } from "@/lib/export-markdown";
+import { getMessage } from "@/lib/i18n/messages";
 import {
   buildDashboardPdfDocument,
   buildExportMetadata,
@@ -57,7 +58,7 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
       }
 
       if (!svgElement) {
-        alert("Treemap visualization not found for export.");
+        alert(getMessage("export.svgMissing"));
         return;
       }
 
@@ -72,7 +73,7 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
       await exportSvgToPng(svgElement, filename, 2, exportAsLight ? "light" : "dark");
     } catch (error) {
       console.error("PNG export failed:", error);
-      alert("Failed to export PNG. Please try again.");
+      alert(getMessage("export.pngFailed"));
     }
   };
 
@@ -105,14 +106,14 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
       exportToCsv(csvRows, filename, metadata, syntheticIdentifiers);
     } catch (error) {
       console.error("CSV export failed:", error);
-      alert("Failed to export CSV. Please try again.");
+      alert(getMessage("export.csvFailed"));
     }
   };
 
   const handleExportPdf = () => {
     try {
       if (isLoading || isFetching || !data) {
-        alert("Charts are still loading. Wait for data before exporting PDF.");
+        alert(getMessage("export.pdfLoading"));
         return;
       }
 
@@ -149,7 +150,7 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
       alert(
         error instanceof Error
           ? error.message
-          : "Failed to export PDF. Please try again.",
+          : getMessage("export.pdfFailed"),
       );
     } finally {
       delete document.documentElement.dataset.pdfExport;
@@ -184,9 +185,9 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
 
   const copyToast =
     copyStatus === "copied"
-      ? "Markdown snapshot copied to clipboard"
+      ? getMessage("export.copySuccess")
       : copyStatus === "failed"
-        ? "Could not copy Markdown. Try again or select text manually."
+        ? getMessage("export.copyFailed")
         : "";
 
   return (
@@ -194,7 +195,7 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
       <label
         htmlFor={lightToggleId}
         className="flex items-center gap-1.5 text-xs text-zinc-400"
-        title="Render the PNG export on a light background instead of the app's dark theme. The app itself stays dark; only the exported file changes."
+        title={getMessage("export.lightTitle")}
       >
         <input
           id={lightToggleId}
@@ -203,7 +204,7 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
           onChange={(e) => setExportAsLight(e.target.checked)}
           className="h-3.5 w-3.5 accent-[#5f4ae0]"
         />
-        Export as light
+        {getMessage("export.lightLabel")}
       </label>
       <Button
         variant="outline"
@@ -213,27 +214,27 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
         title={`Export current treemap visualization as PNG (${exportAsLight ? "light" : "dark"} background)`}
       >
         <Download className="h-3.5 w-3.5" />
-        Export PNG
+        {getMessage("export.png")}
       </Button>
       <Button
         variant="outline"
         size="sm"
         onClick={handleExportCsv}
         className="gap-1.5 text-xs"
-        title="Export structured data rows as CSV with metadata"
+        title={getMessage("export.csvTitle")}
       >
         <Download className="h-3.5 w-3.5" />
-        Export CSV
+        {getMessage("export.csv")}
       </Button>
       <Button
         variant="outline"
         size="sm"
         onClick={handleExportPdf}
         className="gap-1.5 text-xs"
-        title="Export KPI row, chart title, and freshness as PDF (already a light/white page — the light toggle above only affects PNG)"
+        title={getMessage("export.pdfTitle")}
       >
         <Download className="h-3.5 w-3.5" />
-        Export PDF
+        {getMessage("export.pdf")}
       </Button>
       <Button
         type="button"
@@ -244,12 +245,12 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
         }}
         disabled={isLoading || isFetching || !data?.kpis}
         className="gap-1.5 text-xs"
-        title="Copy a Markdown summary of period, KPIs, top categories, and protocols"
-        aria-label="Copy dashboard snapshot as Markdown"
+        title={getMessage("export.copyMarkdownTitle")}
+        aria-label={getMessage("export.copyMarkdownAria")}
         aria-describedby={copyStatusId}
       >
         <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-        Copy Markdown
+        {getMessage("export.copyMarkdown")}
       </Button>
       <p
         id={copyStatusId}
@@ -263,9 +264,7 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
               : "text-xs text-amber-300"
         }
       >
-        {copyStatus === "idle"
-          ? "Copies a Markdown snapshot for issue and grant reports"
-          : copyToast}
+        {copyStatus === "idle" ? getMessage("export.copyHint") : copyToast}
       </p>
     </div>
   );
