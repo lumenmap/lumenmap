@@ -402,3 +402,112 @@ export function getMethodologySection(
 export function methodologyPath(id: MethodologySectionId): string {
   return `/methodology#${id}`;
 }
+
+export interface MethodologyVersionChange {
+  metricId: string;
+  title: string;
+  changeType: "added" | "updated" | "clarified";
+  previousRule: string;
+  currentRule: string;
+  anchorHref: string;
+}
+
+export interface MethodologyVersionEntry {
+  version: string;
+  anchorId: string;
+  releasedAt: string;
+  summary: string;
+  changes: MethodologyVersionChange[];
+}
+
+export function versionAnchorId(version: string): string {
+  return `version-${version.replace(/[^a-zA-Z0-9]+/g, "-")}`;
+}
+
+export const METHODOLOGY_CHANGELOG: MethodologyVersionEntry[] = [
+  {
+    version: "2.2.0",
+    anchorId: versionAnchorId("2.2.0"),
+    releasedAt: "2026-10-01",
+    summary:
+      "Added classic vs Soroban liquidity-flow splits, destination account tracking, and network fee pressure methodology.",
+    changes: [
+      {
+        metricId: "active-destination-accounts",
+        title: "Active destination accounts",
+        changeType: "added",
+        previousRule:
+          "Only source accounts (`active_accounts`) were surfaced in KPI definitions.",
+        currentRule:
+          "Tracks distinct classic (G...) destination accounts receiving payments, path payments, account creations, or merges independently of source wallets.",
+        anchorHref: "/methodology#active-destination-accounts",
+      },
+      {
+        metricId: "liquidity-flow",
+        title: "Path payments and DEX liquidity flow",
+        changeType: "updated",
+        previousRule:
+          "Classic offer operations and path payments were grouped strictly inside broad operation categories.",
+        currentRule:
+          "Splits manage_offer, path_payment, and related LP subtypes with independent asset-unit amount totals.",
+        anchorHref: "/methodology#liquidity-flow",
+      },
+      {
+        metricId: "network-fee-pressure",
+        title: "Network fee pressure",
+        changeType: "added",
+        previousRule: "Only aggregate Soroban contract fee totals were exposed.",
+        currentRule:
+          "Tracks classic per-operation p95 charged fees alongside average non-refundable Soroban contract resource fees.",
+        anchorHref: "/methodology#network-fee-pressure",
+      },
+    ],
+  },
+  {
+    version: "2.1.0",
+    anchorId: versionAnchorId("2.1.0"),
+    releasedAt: "2026-08-15",
+    summary:
+      "Refined Soroban share denominator guardrails and claimable balance net delta accounting.",
+    changes: [
+      {
+        metricId: "soroban-share",
+        title: "Soroban share denominator",
+        changeType: "clarified",
+        previousRule:
+          "Soroban share previously showed 0% implicitly when periods had zero closed operations.",
+        currentRule:
+          "Explicitly marks Soroban share undefined/zero-guarded when total closed operations equal zero, with coverage caveats.",
+        anchorHref: "/methodology#soroban-share",
+      },
+      {
+        metricId: "claimable-velocity",
+        title: "Claimable balance velocity",
+        changeType: "added",
+        previousRule:
+          "Claimable balance operations fell under general classic account counters.",
+        currentRule:
+          "Separates `create_claimable_balance` vs `claim_claimable_balance` counts and net outstanding delta without attributing ownership.",
+        anchorHref: "/methodology#claimable-velocity",
+      },
+    ],
+  },
+  {
+    version: "2.0.0",
+    anchorId: versionAnchorId("2.0.0"),
+    releasedAt: "2026-06-01",
+    summary:
+      "Baseline canonical definitions separating operation counts, transaction counts, asset-specific volume, and active entities.",
+    changes: [
+      {
+        metricId: "operations",
+        title: "Operations vs transactions separation",
+        changeType: "updated",
+        previousRule: "Activity tiles displayed ambiguous event counts across views.",
+        currentRule:
+          "Separates operation-level `COUNT(*)` (`operations`) from distinct transaction hashes (`transactions`) and single-category assignment.",
+        anchorHref: "/methodology#operations",
+      },
+    ],
+  },
+];

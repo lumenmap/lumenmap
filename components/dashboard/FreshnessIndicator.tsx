@@ -6,8 +6,10 @@ import {
   differenceInMinutes,
   format,
 } from "date-fns";
+import Link from "next/link";
 import { useDashboard } from "@/components/dashboard/DashboardProvider";
 import { Skeleton } from "@/components/ui/skeleton";
+import { METHODOLOGY_VERSION } from "@/lib/metrics/methodology";
 
 function formatLag(dataThrough: string): string {
   const now = Date.now();
@@ -78,7 +80,14 @@ export function FreshnessIndicator() {
         <p className="text-xs text-amber-400/90">
           Data source:{" "}
           <span className="text-amber-300">Local fixture data</span>{cachedChip ? <> · {cachedChip}</> : null}
-          {" · Deterministic data for local development and tests — not Hubble / mainnet"}
+          {" · Deterministic data for local development and tests — not Hubble / mainnet · "}
+          <Link
+            href="/methodology#version-history"
+            data-testid="freshness-methodology-version-link"
+            className="text-stellar-light underline-offset-2 hover:underline"
+          >
+            Methodology v{METHODOLOGY_VERSION}
+          </Link>
         </p>
       </div>
     );
@@ -115,6 +124,14 @@ export function FreshnessIndicator() {
             <span className="text-amber-500">Data freshness unavailable</span>
           </>
         )}
+        {" · "}
+        <Link
+          href="/methodology#version-history"
+          data-testid="freshness-methodology-version-link"
+          className="text-stellar-light underline-offset-2 hover:underline"
+        >
+          Methodology v{METHODOLOGY_VERSION}
+        </Link>
       </p>
       {!data.isPeriodComplete && (
         <p className="text-xs text-amber-400">

@@ -13,6 +13,7 @@ import {
 } from "@/lib/protocol-health/constants";
 import { FLOW_METHODOLOGY_ANCHORS } from "@/lib/metrics/flow-methodology-anchors";
 import { CLAIMABLE_VELOCITY_METHODOLOGY_ANCHORS } from "@/lib/metrics/claimable-velocity-methodology-anchors";
+import { MethodologyVersionHistory } from "@/components/metrics/MethodologyVersionHistory";
 
 const FLOW_SUBSECTIONS = [
   { id: FLOW_METHODOLOGY_ANCHORS.nodes, title: "Nodes" },
@@ -126,6 +127,14 @@ export default function MethodologyPage() {
                 </li>
               ))}
             </ul>
+          </li>
+          <li>
+            <a
+              href="#version-history"
+              className="text-zinc-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stellar rounded-sm"
+            >
+              Version history &amp; diffs
+            </a>
           </li>
         </ul>
       </nav>
@@ -557,6 +566,8 @@ export default function MethodologyPage() {
             </ul>
           </div>
         </section>
+
+        <MethodologyVersionHistory />
       </div>
     </div>
   );
