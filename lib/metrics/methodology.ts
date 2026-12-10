@@ -18,6 +18,7 @@ export type MethodologySectionId =
   | "soroban-share"
   | "soroban-fees"
   | "network-fee-pressure"
+  | "account-lifecycle"
   | "top-category"
   | "operation-categories"
   | "time-basis"
@@ -385,6 +386,23 @@ export const METHODOLOGY_SECTIONS: MethodologySection[] = [
     limitations: [
       "Recent intervals can under-report until the next Hubble refresh.",
       "API responses may be cached for several minutes server-side.",
+    ],
+  },
+  {
+    id: "account-lifecycle",
+    title: "Account creation vs merge spotlight",
+    summary:
+      "Tracks account growth (`create_account`) versus consolidation/drain (`account_merge`) operations separated from aggregate Payments counts.",
+    unit: "operations (count) and net creation delta",
+    aggregation:
+      "Sums closed `create_account` and `account_merge` operations over the selected window (`net = creates - merges`).",
+    timeBasis: "Same selected UTC period bounds as operations.",
+    source: "`enriched_history_operations.type_string` for `create_account` and `account_merge`.",
+    inclusions: ["Closed `create_account` and `account_merge` operations"],
+    exclusions: ["Generic payment transfers and claimable balance operations"],
+    limitations: [
+      "An account creation operation represents initial Stellar account funding, not unique human ownership.",
+      "Soft-fails when operation subtype rows are missing from the active endpoint.",
     ],
   },
 ];

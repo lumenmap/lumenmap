@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useDashboard, DashboardProvider } from "@/components/dashboard/DashboardProvider";
 import { CategoryShareChart } from "@/components/dashboard/CategoryShareChart";
 import { ClassicDefiActivity } from "@/components/dashboard/ClassicDefiActivity";
+import { AccountLifecyclePanel } from "@/components/dashboard/AccountLifecyclePanel";
 import { DetailPanelContainer } from "@/components/dashboard/DetailPanelContainer";
 import { FreshnessIndicator } from "@/components/dashboard/FreshnessIndicator";
 import { FreshnessWarning } from "@/components/dashboard/FreshnessWarning";
@@ -215,6 +216,7 @@ function DashboardContent() {
                 <CategoryShareChart />
                 <ClassicDefiActivity />
                 <ClaimableVelocityChart />
+                <AccountLifecyclePanel />
               </div>
             ),
           },
