@@ -259,22 +259,66 @@ export function mapAccountCounterpartyRows(
   return mapped;
 }
 
+function parseOptionalFlag(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") return value;
+  if (value === 1 || value === "true") return true;
+  if (value === 0 || value === "false") return false;
+  return undefined;
+}
+
+export function mapAssetIssuerFlags(
+  row: Record<string, unknown>,
+): AssetPaymentVolumeRow["flags"] {
+  const nested =
+    row.flags && typeof row.flags === "object"
+      ? (row.flags as Record<string, unknown>)
+      : {};
+  const authRequired = parseOptionalFlag(
+    nested.authRequired ?? row.auth_required ?? row.authRequired,
+  );
+  const authRevocable = parseOptionalFlag(
+    nested.authRevocable ?? row.auth_revocable ?? row.authRevocable,
+  );
+  const clawbackEnabled = parseOptionalFlag(
+    nested.clawbackEnabled ??
+      row.clawback_enabled ??
+      row.auth_clawback_enabled ??
+      row.clawbackEnabled,
+  );
+  if (
+    authRequired === undefined &&
+    authRevocable === undefined &&
+    clawbackEnabled === undefined
+  ) {
+    return undefined;
+  }
+  const flags: NonNullable<AssetPaymentVolumeRow["flags"]> = {};
+  if (authRequired !== undefined) flags.authRequired = authRequired;
+  if (authRevocable !== undefined) flags.authRevocable = authRevocable;
+  if (clawbackEnabled !== undefined) flags.clawbackEnabled = clawbackEnabled;
+  return flags;
+}
+
 export function mapAssetPaymentVolumeRows(
   rows: Record<string, unknown>[],
 ): AssetPaymentVolumeRow[] {
   return rows
-    .map((row) => ({
-      asset:
-        String(row.asset_type) === "native"
-          ? ({ type: "native", code: "XLM" } as const)
-          : ({
-              type: "issued",
-              code: String(row.asset_code),
-              issuer: String(row.asset_issuer),
-            } as const),
-      amount: String(row.amount ?? "0"),
-      opCount: Number(row.op_count ?? 0),
-    }))
+    .map((row) => {
+      const flags = mapAssetIssuerFlags(row);
+      return {
+        asset:
+          String(row.asset_type) === "native"
+            ? ({ type: "native", code: "XLM" } as const)
+            : ({
+                type: "issued",
+                code: String(row.asset_code),
+                issuer: String(row.asset_issuer),
+              } as const),
+        amount: String(row.amount ?? "0"),
+        opCount: Number(row.op_count ?? 0),
+        ...(flags ? { flags } : {}),
+      };
+    })
     .filter((row) => Number(row.amount) > 0);
 }
 

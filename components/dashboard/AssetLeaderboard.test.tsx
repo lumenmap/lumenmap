@@ -25,6 +25,10 @@ test("renders the eight-asset fixture and can sort by code", () => {
   });
   expect(container.textContent).toContain("XLM");
   expect(container.textContent).toContain("yXLM");
+  expect(container.textContent).toContain("Auth Required");
+  expect(container.textContent).toContain("Clawback");
+  const flagLinks = container.querySelectorAll('a[href="/methodology#asset-flags"]');
+  expect(flagLinks.length).toBeGreaterThanOrEqual(4);
   expect(container.textContent).toContain("1 row omitted");
   const code = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Code");
   act(() => {

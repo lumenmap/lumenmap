@@ -1,11 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
+import { AlertTriangle, HelpCircle } from "lucide-react";
 import { useDashboard } from "@/components/dashboard/DashboardProvider";
 import { CopyableAddress } from "@/components/dashboard/CopyableAddress";
 import { StellarExpertLink } from "@/components/dashboard/StellarExpertLink";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  getAssetFlagBadges,
   rankAssetVolumes,
   sortLeaderboard,
   type LeaderboardResult,
@@ -49,7 +52,13 @@ export function AssetLeaderboardTable({ result }: { result: LeaderboardResult })
         Volumes are native units and are not converted across assets.
         {result.dropped > 0
           ? ` ${result.dropped} row${result.dropped === 1 ? "" : "s"} omitted because the amount could not be parsed.`
-          : ""}
+          : ""}{" "}
+        <Link
+          href="/methodology#asset-flags"
+          className="text-stellar underline-offset-2 hover:underline"
+        >
+          Issuer flag definitions
+        </Link>
       </p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[36rem] text-left text-sm">
@@ -65,25 +74,52 @@ export function AssetLeaderboardTable({ result }: { result: LeaderboardResult })
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={`${row.code}:${row.issuer ?? "native"}`} className="border-t border-white/10">
-                <td className="py-2 pr-3 font-semibold text-white">{row.code}</td>
-                <td className="py-2 pr-3">
-                  {row.issuer ? (
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="text-[10px] uppercase text-zinc-500">{row.kind}</span>
-                      <CopyableAddress address={row.issuer} type={row.kind === "sac" ? "contract" : "account"} />
-                      <StellarExpertLink address={row.issuer} type={row.kind === "sac" ? "contract" : "account"} />
-                    </span>
-                  ) : (
-                    <span>native</span>
-                  )}
-                </td>
-                <td className="py-2 pr-3 font-mono">{formatNumber(row.volume)}</td>
-                <td className="py-2 pr-3 font-mono">{formatNumber(row.opCount)}</td>
-                <td className="py-2 font-mono">{(row.share * 100).toFixed(1)}%</td>
-              </tr>
-            ))}
+            {rows.map((row) => {
+              const badges = getAssetFlagBadges(row.flags);
+              return (
+                <tr key={`${row.code}:${row.issuer ?? "native"}`} className="border-t border-white/10">
+                  <td className="py-2 pr-3 font-semibold text-white">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span>{row.code}</span>
+                      {badges.map((badge) => {
+                        const Icon = badge.id === "authRequired" ? HelpCircle : AlertTriangle;
+                        const badgeClass =
+                          badge.id === "authRequired"
+                            ? "border-amber-400/35 bg-amber-400/10 text-amber-200"
+                            : "border-rose-400/35 bg-rose-400/10 text-rose-200";
+                        return (
+                          <Link
+                            key={badge.id}
+                            href={badge.methodologyHref}
+                            title={`${badge.label}: ${badge.description}`}
+                            aria-label={`${row.code} ${badge.label}: ${badge.description}`}
+                            data-testid={`asset-flag-${badge.id}`}
+                            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium leading-tight ${badgeClass}`}
+                          >
+                            <Icon className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                            <span>{badge.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </td>
+                  <td className="py-2 pr-3">
+                    {row.issuer ? (
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="text-[10px] uppercase text-zinc-500">{row.kind}</span>
+                        <CopyableAddress address={row.issuer} type={row.kind === "sac" ? "contract" : "account"} />
+                        <StellarExpertLink address={row.issuer} type={row.kind === "sac" ? "contract" : "account"} />
+                      </span>
+                    ) : (
+                      <span>native</span>
+                    )}
+                  </td>
+                  <td className="py-2 pr-3 font-mono">{formatNumber(row.volume)}</td>
+                  <td className="py-2 pr-3 font-mono">{formatNumber(row.opCount)}</td>
+                  <td className="py-2 font-mono">{(row.share * 100).toFixed(1)}%</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

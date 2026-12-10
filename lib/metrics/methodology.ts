@@ -21,6 +21,7 @@ export type MethodologySectionId =
   | "top-category"
   | "operation-categories"
   | "time-basis"
+  | "asset-flags"
   | "hubble-freshness";
 
 export interface MethodologySection {
@@ -385,6 +386,30 @@ export const METHODOLOGY_SECTIONS: MethodologySection[] = [
     limitations: [
       "Recent intervals can under-report until the next Hubble refresh.",
       "API responses may be cached for several minutes server-side.",
+    ],
+  },
+  {
+    id: "asset-flags",
+    title: "Issuer authorization and clawback flags",
+    summary:
+      "Trust assumption flags exposed alongside issued assets when issuer account metadata is available: Authorization Required and Clawback Enabled.",
+    unit: "boolean account flags (per issuer account)",
+    aggregation:
+      "Latest known flags on the issuing account in Hubble or Horizon account metadata.",
+    timeBasis: "Current issuer account state when queried or provided by fixture metadata.",
+    source:
+      "Stellar issuer `accounts` metadata (`flags_auth_required`, `flags_auth_clawback_enabled` in Hubble / Horizon).",
+    inclusions: [
+      "Auth Required badge when `authRequired === true`",
+      "Clawback badge when `clawbackEnabled === true`",
+    ],
+    exclusions: [
+      "Native XLM (no issuer flags)",
+      "Assets whose upstream feed omits issuer flag metadata (badges are omitted safely)",
+    ],
+    limitations: [
+      "Flag state reflects the queried metadata snapshot; historical transactions are not back-annotated if an issuer changed flags earlier.",
+      "Absence of a badge means either the flag is false or metadata was not supplied by the feed.",
     ],
   },
 ];

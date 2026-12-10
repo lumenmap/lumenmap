@@ -4,7 +4,16 @@
  * Volumes are never converted to a common currency.
  */
 
+import type { AssetIssuerFlags } from "@/lib/types";
+
 export type LeaderboardKind = "native" | "classic" | "sac";
+
+export interface AssetFlagBadgeDescriptor {
+  id: "authRequired" | "clawbackEnabled";
+  label: string;
+  description: string;
+  methodologyHref: string;
+}
 
 export type LeaderboardRow = {
   code: string;
@@ -13,6 +22,7 @@ export type LeaderboardRow = {
   volume: number;
   opCount: number;
   share: number;
+  flags?: AssetIssuerFlags;
 };
 
 export type LeaderboardResult =
@@ -25,7 +35,64 @@ type InputRow = {
   asset?: { type?: string; code?: string; issuer?: string };
   amount?: unknown;
   opCount?: unknown;
+  flags?: unknown;
 };
+
+function sanitizeFlag(value: unknown): boolean | undefined {
+  return typeof value === "boolean" ? value : undefined;
+}
+
+export function normalizeAssetFlags(
+  raw: unknown,
+): AssetIssuerFlags | undefined {
+  if (!raw || typeof raw !== "object") {
+    return undefined;
+  }
+  const obj = raw as Record<string, unknown>;
+  const authRequired = sanitizeFlag(obj.authRequired ?? obj.auth_required);
+  const authRevocable = sanitizeFlag(obj.authRevocable ?? obj.auth_revocable);
+  const clawbackEnabled = sanitizeFlag(
+    obj.clawbackEnabled ?? obj.clawback_enabled ?? obj.auth_clawback_enabled,
+  );
+  if (
+    authRequired === undefined &&
+    authRevocable === undefined &&
+    clawbackEnabled === undefined
+  ) {
+    return undefined;
+  }
+  const result: AssetIssuerFlags = {};
+  if (authRequired !== undefined) result.authRequired = authRequired;
+  if (authRevocable !== undefined) result.authRevocable = authRevocable;
+  if (clawbackEnabled !== undefined) result.clawbackEnabled = clawbackEnabled;
+  return result;
+}
+
+export function getAssetFlagBadges(
+  flags?: AssetIssuerFlags,
+): AssetFlagBadgeDescriptor[] {
+  if (!flags) return [];
+  const badges: AssetFlagBadgeDescriptor[] = [];
+  if (flags.authRequired === true) {
+    badges.push({
+      id: "authRequired",
+      label: "Auth Required",
+      description:
+        "Issuer must approve trustlines before accounts can hold this asset.",
+      methodologyHref: "/methodology#asset-flags",
+    });
+  }
+  if (flags.clawbackEnabled === true) {
+    badges.push({
+      id: "clawbackEnabled",
+      label: "Clawback",
+      description:
+        "Issuer can reclaim asset balances from holder trustlines under Stellar clawback rules.",
+      methodologyHref: "/methodology#asset-flags",
+    });
+  }
+  return badges;
+}
 
 function kindOf(type: string, issuer: string | undefined): LeaderboardKind | null {
   if (type === "native") return "native";
@@ -70,12 +137,14 @@ export function rankAssetVolumes(input: unknown): LeaderboardResult {
       dropped += 1;
       continue;
     }
+    const flags = normalizeAssetFlags(row.flags);
     parsed.push({
       code: kind === "native" ? "XLM" : (row.asset?.code ?? ""),
       kind,
       issuer: kind === "native" ? null : (row.asset?.issuer ?? null),
       volume,
       opCount,
+      ...(flags ? { flags } : {}),
     });
   }
   if (parsed.length === 0) {
