@@ -7,6 +7,10 @@ import { useDashboard } from "@/components/dashboard/DashboardProvider";
 import { copyText } from "@/lib/clipboard";
 import { buildMarkdownFromActivity } from "@/lib/export-markdown";
 import {
+  PNG_EXPORT_PRESET_LIST,
+  type PngExportPresetId,
+} from "@/lib/export-presets";
+import {
   buildDashboardPdfDocument,
   buildExportMetadata,
   downloadBlob,
@@ -28,15 +32,19 @@ type CopyMarkdownStatus = "idle" | "copied" | "failed";
 export function ExportControls({ svgRef }: ExportControlsProps) {
   const { data, period, treemapView, isLoading, isFetching } = useDashboard();
   const [exportAsLight, setExportAsLight] = useState(false);
+  const [pngPreset, setPngPreset] = useState<PngExportPresetId>("slide");
+  const [pngError, setPngError] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<CopyMarkdownStatus>("idle");
   const copyResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lightToggleId = useId();
+  const presetGroupId = useId();
   const copyStatusId = useId();
 
   const activeView = TREEMAP_VIEWS.find((v) => v.id === treemapView);
   const viewLabel = activeView?.label || "Network Activity";
 
   const handleExportPng = async () => {
+    setPngError(null);
     try {
       let svgElement: SVGSVGElement | null = null;
 
@@ -57,7 +65,7 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
       }
 
       if (!svgElement) {
-        alert("Treemap visualization not found for export.");
+        setPngError("Treemap visualization not found for export.");
         return;
       }
 
@@ -67,12 +75,24 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
         metadata.metric,
         period,
         "png",
+        undefined,
+        pngPreset,
       );
 
-      await exportSvgToPng(svgElement, filename, 2, exportAsLight ? "light" : "dark");
+      await exportSvgToPng(
+        svgElement,
+        filename,
+        2,
+        exportAsLight ? "light" : "dark",
+        { presetId: pngPreset },
+      );
     } catch (error) {
       console.error("PNG export failed:", error);
-      alert("Failed to export PNG. Please try again.");
+      setPngError(
+        error instanceof Error
+          ? error.message
+          : "Failed to export PNG. Please try a smaller size preset.",
+      );
     }
   };
 
@@ -205,12 +225,51 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
         />
         Export as light
       </label>
+      <div
+        role="radiogroup"
+        aria-labelledby={presetGroupId}
+        data-testid="png-preset-group"
+        className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900/70 px-1.5 py-1 text-xs"
+      >
+        <span id={presetGroupId} className="sr-only">
+          PNG export size preset
+        </span>
+        {PNG_EXPORT_PRESET_LIST.map((preset) => {
+          const checked = pngPreset === preset.id;
+          return (
+            <label
+              key={preset.id}
+              title={preset.description}
+              className={`cursor-pointer rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                checked
+                  ? "bg-zinc-100 text-zinc-900"
+                  : "text-zinc-400 hover:text-zinc-100"
+              }`}
+            >
+              <input
+                type="radio"
+                name="png-export-preset"
+                value={preset.id}
+                checked={checked}
+                onChange={() => {
+                  setPngPreset(preset.id);
+                  setPngError(null);
+                }}
+                data-testid={`png-preset-${preset.id}`}
+                className="sr-only"
+              />
+              {preset.label}
+            </label>
+          );
+        })}
+      </div>
       <Button
         variant="outline"
         size="sm"
         onClick={handleExportPng}
+        data-testid="export-png-button"
         className="gap-1.5 text-xs"
-        title={`Export current treemap visualization as PNG (${exportAsLight ? "light" : "dark"} background)`}
+        title={`Export current visualization as PNG (${pngPreset}, ${exportAsLight ? "light" : "dark"} background)`}
       >
         <Download className="h-3.5 w-3.5" />
         Export PNG
@@ -267,6 +326,11 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
           ? "Copies a Markdown snapshot for issue and grant reports"
           : copyToast}
       </p>
+      {pngError ? (
+        <p role="alert" data-testid="png-export-error" className="w-full text-xs text-amber-300">
+          {pngError}
+        </p>
+      ) : null}
     </div>
   );
 }
