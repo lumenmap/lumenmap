@@ -565,6 +565,10 @@ export interface ActivityVisualizationResponse extends ActivityResponseMetadata 
   liquidityFlow?: LiquidityFlowSummary;
   /** Present and true when the API returned static fixture data (no GCP credentials). */
   fixture?: boolean;
+  /** Active fixture seed pack identifier (e.g., default, scf-remit). */
+  fixturePack?: string;
+  /** Warning surfaced when an invalid fixture pack parameter fell back to default. */
+  fixturePackWarning?: string;
 }
 
 export interface ActivityRawResearchResponse extends ActivityResponseMetadata {

@@ -6,6 +6,10 @@ import { buildClassicDefiBreakdowns } from "@/lib/defi/classic-defi";
 import { resolveDataSource } from "@/lib/data-source";
 import { getFixtureActivityData } from "@/lib/fixtures/activity";
 import {
+  applyFixtureSeedPack,
+  resolveFixturePack,
+} from "@/lib/fixtures/seed-packs";
+import {
   classifyError,
   createCorrelationId,
   endTimer,
@@ -253,11 +257,17 @@ export async function handleActivityRequest(
   }
 
   if (fetchActivityData === getActivityData && dataSourceMode === "fixture") {
-    const data = getFixtureActivityData(parsed.period, network, window);
+    const packResolution = resolveFixturePack(searchParams.get("fixture"));
+    const baseData = getFixtureActivityData(parsed.period, network, window);
+    const data = applyFixtureSeedPack(baseData, packResolution);
     const validated = validateActivityResponse({
       ...toVisualizationResponse(data),
       source: "fixture",
       fixture: true,
+      fixturePack: data.fixturePack,
+      ...(data.fixturePackWarning
+        ? { fixturePackWarning: data.fixturePackWarning }
+        : {}),
     });
     logInfo({
       event: "activity.request.complete",

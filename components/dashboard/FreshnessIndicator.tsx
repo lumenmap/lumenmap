@@ -77,9 +77,26 @@ export function FreshnessIndicator() {
       <div className="flex flex-col gap-1">
         <p className="text-xs text-amber-400/90">
           Data source:{" "}
-          <span className="text-amber-300">Local fixture data</span>{cachedChip ? <> · {cachedChip}</> : null}
+          <span className="text-amber-300">Local fixture data</span>
+          {data.fixturePack ? (
+            <>
+              {" · "}
+              <span
+                data-testid="fixture-pack-badge"
+                className="rounded border border-amber-500/35 bg-amber-950/50 px-1.5 py-0.5 text-[11px] font-medium text-amber-200"
+              >
+                Pack: {data.fixturePack}
+              </span>
+            </>
+          ) : null}
+          {cachedChip ? <> · {cachedChip}</> : null}
           {" · Deterministic data for local development and tests — not Hubble / mainnet"}
         </p>
+        {data.fixturePackWarning ? (
+          <p role="status" data-testid="fixture-pack-warning" className="text-xs text-amber-300">
+            {data.fixturePackWarning}
+          </p>
+        ) : null}
       </div>
     );
   }

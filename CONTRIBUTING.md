@@ -97,6 +97,17 @@ Fixture mode is sufficient for:
 - Entity registry additions
 - Anything that does not involve query logic or real network numbers
 
+### Fixture Seed Packs for Demos & Workshops
+
+You can switch deterministic scenarios in fixture mode using `?fixture=<pack>` on the API/dashboard URL or by setting `LUMENMAP_FIXTURE_PACK=<pack>`:
+
+- `default`: Balanced baseline of Soroban contracts, payments, and DEX activity.
+- `scf-remit`: Remittance corridor showcase highlighting payments and destination wallets.
+- `defi-surge`: High-intensity Soroban DeFi swaps and active contract surge.
+- `nft-drop`: Burst wallet onboarding and NFT mint showcase.
+
+Invalid pack names safely fall back to `default` with a visible warning banner in the UI. To add a new pack, register an entry in `FIXTURE_SEED_PACKS` inside [`lib/fixtures/seed-packs.ts`](lib/fixtures/seed-packs.ts).
+
 ### Running fixture Flow demo (without GCP)
 
 You can demo and develop the Flow visualization without GCP credentials or BigQuery access:

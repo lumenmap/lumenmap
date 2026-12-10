@@ -22,4 +22,5 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: LUMENMAP_FIXTURE_PACK=scf-remit npx tsx --test lib/fixtures/seed-packs.test.ts
       - run: npm run build
