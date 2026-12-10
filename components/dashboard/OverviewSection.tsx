@@ -13,6 +13,7 @@ import { SavedViewsControls } from "@/components/dashboard/SavedViewsControls";
 import { FreshnessIndicator } from "@/components/dashboard/FreshnessIndicator";
 import { FreshnessWarning } from "@/components/dashboard/FreshnessWarning";
 import { BudgetBurnLine } from "@/components/dashboard/BudgetBurnLine";
+import { LatencySloStrip } from "@/components/dashboard/LatencySloStrip";
 import { isMetricSupportedOnNetwork, unsupportedMetricMessage } from "@/lib/network";
 import { ChartDeepLink } from "@/components/dashboard/ChartDeepLink";
 
@@ -41,6 +42,7 @@ export function OverviewSection() {
 
       <FreshnessWarning />
       <BudgetBurnLine />
+      <LatencySloStrip />
       <SavedViewsControls />
 
       {!metricSupported && (

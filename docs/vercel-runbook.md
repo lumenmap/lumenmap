@@ -106,6 +106,16 @@ If `GCP_SERVICE_ACCOUNT_KEY` is missing or corrupted:
 ### Daily BigQuery burn budget
 `GET /api/health?type=readiness` includes `checks.bytesBilled.dailyBudgetBytes`, `dailyUsedBytes`, `dailyRemainingBytes`, and `dailyBudgetStatus` (`ok` | `soft_warn` | `over`). Soft warnings degrade readiness without taking down core activity. Set `BIGQUERY_DAILY_BUDGET_HARD_FAIL=true` only when operators want optional enrichments to stop once the daily ceiling is crossed. The overview dashboard renders the same numbers as a burn line.
 
+### Public API Latency SLOs
+`GET /api/health?type=readiness` includes `latencySlo` (`enabled`, `windowSize`, and per-route `count`, `p50Ms`, `p95Ms`, `targetP95Ms`, `withinSlo`) sourced from the rolling in-process timing buffer recorded in `withApiTrace`:
+- `/api/v1/activity`: p95 target `<= 1500ms`
+- `/api/v1/timeseries`: p95 target `<= 1500ms`
+- `/api/v1/flow`: p95 target `<= 1800ms`
+- `/api/v1/dapps`: p95 target `<= 800ms`
+- `/api/health`: p95 target `<= 500ms`
+
+In fixture mode (`LUMENMAP_DATA_SOURCE=fixture`), latency SLO recording is disabled as a cheap no-op unless `LUMENMAP_LATENCY_SLO=1` is set explicitly. Set `LUMENMAP_LATENCY_SLO=0` to disable in non-fixture environments.
+
 ### Data-Staleness Verification
 Hubble data updates in intraday batches on BigQuery. To verify data freshness:
 1. Fetch `/api/activity?period=1d`.

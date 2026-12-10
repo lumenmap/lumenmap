@@ -14,6 +14,7 @@ import { getDailyBudgetSnapshot } from "@/lib/hubble/bytes-budget";
 import { getAllEntities } from "@/lib/entities/registry";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { withApiTrace } from "@/lib/telemetry/tracing";
+import { getLatencySloSnapshot } from "@/lib/telemetry/latency-slo";
 import {
   buildHorizonFallbackReport,
   isHorizonFallbackEnabled,
@@ -304,6 +305,7 @@ async function handleHealthRequest(request: Request) {
       status: aggregateStatus,
       timestamp: new Date().toISOString(),
       fallback,
+      latencySlo: getLatencySloSnapshot(),
       checks: {
         bigquery: {
           status: bq.status,
