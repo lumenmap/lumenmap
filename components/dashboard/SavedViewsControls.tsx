@@ -166,6 +166,7 @@ export function SavedViewsControls() {
         <input
           ref={fileRef}
           type="file"
+          aria-label="Import saved views JSON"
           accept="application/json,.json"
           className="sr-only"
           onChange={(event) => {

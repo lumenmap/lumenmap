@@ -15,6 +15,7 @@ export function TreemapSection() {
 
   return (
     <div className='mx-auto flex w-full max-w-7xl flex-col gap-6 px-3 py-6 sm:px-6 lg:px-8'>
+      <h1 className='sr-only'>Stellar Network Treemap</h1>
       <FreshnessIndicator />
       <FreshnessWarning />
       <SavedViewsControls />
