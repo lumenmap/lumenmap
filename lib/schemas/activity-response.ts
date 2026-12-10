@@ -448,6 +448,8 @@ export const activityResponseSchema = z.object({
   classicDeFi: classicDefiBreakdownsSchema.optional(),
   liquidityFlow: liquidityFlowSummarySchema.optional(),
   fixture: z.boolean().optional(),
+  fixturePack: z.string().optional(),
+  fixturePackWarning: z.string().optional(),
 });
 
 export type ActivityResponse = z.infer<typeof activityResponseSchema>;

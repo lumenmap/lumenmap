@@ -98,6 +98,12 @@ async function fetchActivity(
   const params = new URLSearchParams({ period });
   if (network !== "mainnet") params.set("network", network);
   if (window !== "current") params.set("window", window);
+  if (typeof globalThis.window !== "undefined") {
+    const fixturePack = new URLSearchParams(globalThis.window.location.search).get(
+      "fixture",
+    );
+    if (fixturePack) params.set("fixture", fixturePack);
+  }
   const response = await fetch(`/api/v1/activity?${params}`);
   if (!response.ok) {
     const body = (await response.json()) as { code?: string; message?: string };
