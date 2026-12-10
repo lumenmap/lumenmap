@@ -38,6 +38,7 @@ import { SnapshotBanner } from "@/components/dashboard/SnapshotBanner";
 import { SnapshotShareControls } from "@/components/dashboard/SnapshotShareControls";
 import { NetworkSelector } from "@/components/dashboard/NetworkSelector";
 import { KeyboardShortcuts } from "@/components/dashboard/KeyboardShortcuts";
+import { OrientationTour } from "@/components/dashboard/OrientationTour";
 import { AnomalyBanner } from "@/components/dashboard/AnomalyBanner";
 import { WhatChangedCard } from "@/components/dashboard/WhatChangedCard";
 import { useEffect, useState } from "react";
@@ -131,6 +132,7 @@ function DashboardContent() {
             <NetworkSelector />
           </div>
           <KeyboardShortcuts />
+          <OrientationTour disabled={readOnly} />
         </div>
         <div className={`flex items-center gap-3 ${readOnly ? "pointer-events-none opacity-70" : ""}`}>
           <FreshnessIndicator />
