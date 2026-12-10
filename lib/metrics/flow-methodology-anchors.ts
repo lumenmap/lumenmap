@@ -47,9 +47,14 @@ export const FLOW_EDGE_OPACITY_MAX = 1;
 /** Metric used to derive edge weight. */
 export type FlowEdgeWeightMetric = "op_count" | "asset_amount";
 
+/** Scaling curve used to map edge weights to stroke width. */
+export type FlowEdgeScale = "linear" | "log";
+
 export interface FlowEdgeWeightInput {
   /** Metric to encode as thickness. */
   metric: FlowEdgeWeightMetric;
+  /** Mapping scale: linear (default) or log10 compression. */
+  scale?: FlowEdgeScale;
   /** Operation count for the edge, when available. */
   opCount?: number | null;
   /** Asset amount for the edge, when available. */
@@ -95,10 +100,20 @@ function normalizeMetric(
   value: number,
   minMetric: number,
   maxMetric: number,
+  scale: FlowEdgeScale = "linear",
 ): number {
   if (!Number.isFinite(value)) return 0;
   if (!Number.isFinite(minMetric) || !Number.isFinite(maxMetric)) return 0;
   if (maxMetric <= minMetric) return value > minMetric ? 1 : 0;
+  if (scale === "log") {
+    const safeMin = Math.max(0, minMetric);
+    const safeMax = Math.max(safeMin, maxMetric);
+    const safeVal = Math.max(safeMin, value);
+    const logMin = Math.log10(1 + safeMin);
+    const logMax = Math.log10(1 + safeMax);
+    if (logMax <= logMin) return 0;
+    return clamp((Math.log10(1 + safeVal) - logMin) / (logMax - logMin), 0, 1);
+  }
   return clamp((value - minMetric) / (maxMetric - minMetric), 0, 1);
 }
 
@@ -164,7 +179,7 @@ export function encodeFlowEdgeWeight(
 
   const normalized = value === null
     ? 0
-    : normalizeMetric(value, minMetric, maxMetric);
+    : normalizeMetric(value, minMetric, maxMetric, input.scale ?? "linear");
 
   const strokeWidth = clamp(
     minStroke + normalized * (maxStroke - minStroke),

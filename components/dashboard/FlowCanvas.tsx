@@ -3,6 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { forceLink, forceManyBody, forceSimulation, forceCenter, type SimulationNodeDatum, type SimulationLinkDatum } from "d3-force";
 import { CATEGORY_COLORS, GROUP_LABELS } from "@/lib/constants";
+import {
+  buildFlowEdgeLegend,
+  encodeFlowEdges,
+  resolveFlowEdgeMetric,
+  type FlowEdgeLegendSummary,
+  type FlowEdgeScale,
+} from "@/lib/metrics/flow-edge-encoding";
 import { formatNumber, truncateAddress, useReducedMotion } from "@/lib/utils";
 import type { FlowTableNode, FlowTableEdge } from "./FlowDataTable";
 
@@ -11,6 +18,8 @@ interface FlowCanvasProps {
   edges: readonly FlowTableEdge[];
   selectedId?: string | null;
   onSelect?: (id: string) => void;
+  edgeScale?: FlowEdgeScale;
+  onEdgeScaleChange?: (scale: FlowEdgeScale) => void;
 }
 
 interface FlowNode extends SimulationNodeDatum, FlowTableNode {
@@ -19,6 +28,7 @@ interface FlowNode extends SimulationNodeDatum, FlowTableNode {
 }
 
 interface FlowLink extends SimulationLinkDatum<FlowNode> {
+  id: string;
   source: FlowNode;
   target: FlowNode;
   amount: string;
@@ -52,12 +62,42 @@ function resolveNodeColor(category?: string): string {
   return CATEGORY_COLORS[category] ?? CATEGORY_COLORS.other;
 }
 
-export function FlowCanvas({ nodes, edges, selectedId, onSelect }: FlowCanvasProps) {
+export function FlowCanvas({
+  nodes,
+  edges,
+  selectedId,
+  onSelect,
+  edgeScale: controlledScale,
+  onEdgeScaleChange,
+}: FlowCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ width: 800, height: 600 });
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [uncontrolledScale, setUncontrolledScale] =
+    useState<FlowEdgeScale>("linear");
   const reducedMotion = useReducedMotion();
+  const activeScale = controlledScale ?? uncontrolledScale;
+  const handleScaleChange = useCallback(
+    (next: FlowEdgeScale) => {
+      if (onEdgeScaleChange) onEdgeScaleChange(next);
+      else setUncontrolledScale(next);
+    },
+    [onEdgeScaleChange],
+  );
+
+  const { metric: edgeMetric } = useMemo(
+    () => resolveFlowEdgeMetric(edges),
+    [edges],
+  );
+  const edgeEncodings = useMemo(
+    () => encodeFlowEdges(edges, edgeMetric, activeScale),
+    [edges, edgeMetric, activeScale],
+  );
+  const edgeLegend = useMemo(
+    () => buildFlowEdgeLegend(edges, edgeMetric, activeScale),
+    [edges, edgeMetric, activeScale],
+  );
 
   // Calculate activity for all nodes
   const nodeActivity = useMemo(() => {
@@ -106,6 +146,7 @@ export function FlowCanvas({ nodes, edges, selectedId, onSelect }: FlowCanvasPro
         const target = nodeMap.get(edge.destination);
         if (!source || !target) return null;
         return {
+          id: edge.id,
           source,
           target,
           amount: edge.amount,
@@ -206,20 +247,27 @@ export function FlowCanvas({ nodes, edges, selectedId, onSelect }: FlowCanvasPro
         aria-label="Flow graph visualization"
       >
         {/* Links */}
-        {flowLinks.map((link, index) => (
-          <line
-            key={`link-${index}`}
-            className="flow-link"
-            data-source={link.source.id}
-            data-target={link.target.id}
-            x1={link.source.x ?? 0}
-            y1={link.source.y ?? 0}
-            x2={link.target.x ?? 0}
-            y2={link.target.y ?? 0}
-            stroke="rgba(255, 255, 255, 0.15)"
-            strokeWidth={1.5}
-          />
-        ))}
+        {flowLinks.map((link, index) => {
+          const enc = edgeEncodings.get(link.id);
+          return (
+            <line
+              key={link.id || `link-${index}`}
+              className="flow-link"
+              data-edge-id={link.id}
+              data-source={link.source.id}
+              data-target={link.target.id}
+              x1={link.source.x ?? 0}
+              y1={link.source.y ?? 0}
+              x2={link.target.x ?? 0}
+              y2={link.target.y ?? 0}
+              stroke="rgba(100, 195, 217, 0.7)"
+              strokeOpacity={enc?.opacity ?? 0.5}
+              strokeWidth={enc?.strokeWidth ?? 1.5}
+            >
+              {enc ? <title>{enc.tooltip}</title> : null}
+            </line>
+          );
+        })}
 
         {/* Nodes */}
         {flowNodes.map((node) => {
@@ -276,12 +324,25 @@ export function FlowCanvas({ nodes, edges, selectedId, onSelect }: FlowCanvasPro
       </svg>
 
       {/* Legend */}
-      <FlowLegend />
+      <FlowLegend
+        edgeLegend={edgeLegend}
+        scale={activeScale}
+        onScaleChange={handleScaleChange}
+      />
     </div>
   );
 }
 
-function FlowLegend() {
+function FlowLegend({
+  edgeLegend,
+  scale,
+  onScaleChange,
+}: {
+  edgeLegend: FlowEdgeLegendSummary;
+  scale: FlowEdgeScale;
+  onScaleChange: (scale: FlowEdgeScale) => void;
+}) {
+  const [expandedMobile, setExpandedMobile] = useState(false);
   const categories = Object.entries(GROUP_LABELS).map(([key, label]) => ({
     key,
     label,
@@ -289,30 +350,92 @@ function FlowLegend() {
   }));
 
   return (
-    <div className="absolute bottom-4 left-4 rounded-lg border border-white/10 bg-black/80 p-3 text-xs shadow-xl backdrop-blur-sm">
-      <div className="mb-2 font-semibold text-white">Node Size</div>
-      <div className="mb-3 flex items-center gap-2 text-zinc-400">
-        <div className="flex items-center gap-1">
-          <div className="h-3 w-3 rounded-full bg-white/20" />
-          <span>Low activity</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <div className="h-5 w-5 rounded-full bg-white/20" />
-          <span>High activity</span>
-        </div>
+    <aside
+      aria-label="Flow graph legend and edge scale"
+      data-testid="flow-legend"
+      className="absolute bottom-3 left-3 right-3 max-w-xs rounded-lg border border-white/10 bg-black/85 p-3 text-xs shadow-xl backdrop-blur-sm sm:right-auto"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-semibold text-white">Edge Thickness</span>
+        <button
+          type="button"
+          className="text-[11px] text-zinc-300 underline sm:hidden"
+          aria-expanded={expandedMobile}
+          data-testid="flow-legend-mobile-toggle"
+          onClick={() => setExpandedMobile((prev) => !prev)}
+        >
+          {expandedMobile ? "Hide" : "Show"}
+        </button>
       </div>
-      <div className="mb-2 font-semibold text-white">Color by Category</div>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-        {categories.map(({ key, label, color }) => (
-          <div key={key} className="flex items-center gap-2 text-zinc-300">
-            <div
-              className="h-3 w-3 rounded-full"
-              style={{ backgroundColor: color }}
-            />
-            <span>{label}</span>
+
+      <div className={`${expandedMobile ? "mt-2 block" : "mt-2 hidden sm:block"} space-y-3`}>
+        <div className="space-y-1.5">
+          <p data-testid="flow-edge-mode-note" className="text-[11px] text-zinc-400">
+            {edgeLegend.modeLabel}
+          </p>
+          <div
+            role="group"
+            aria-label="Edge thickness scale"
+            className="inline-flex rounded-md border border-white/15 bg-white/5 p-0.5"
+          >
+            {(["linear", "log"] as const).map((option) => {
+              const active = scale === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={active}
+                  data-testid={`flow-edge-scale-${option}`}
+                  onClick={() => onScaleChange(option)}
+                  className={`rounded px-2 py-0.5 text-[11px] font-medium capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stellar ${
+                    active ? "bg-white/20 text-white" : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  {option}
+                </button>
+              );
+            })}
           </div>
-        ))}
+          <ul className="space-y-1 text-[11px] text-zinc-300" aria-label="Edge stroke thickness scale ticks">
+            {edgeLegend.ticks.map((tick, idx) => (
+              <li key={`${tick.label}-${idx}`} className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="inline-block w-8 rounded-full bg-cyan-300/80"
+                  style={{ height: `${Math.max(1, tick.strokeWidth)}px` }}
+                />
+                <span className="truncate">{tick.label}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <div className="mb-1.5 font-semibold text-white">Node Size</div>
+          <div className="mb-2 flex items-center gap-2 text-zinc-400">
+            <div className="flex items-center gap-1">
+              <div className="h-3 w-3 rounded-full bg-white/20" />
+              <span>Low activity</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <div className="h-5 w-5 rounded-full bg-white/20" />
+              <span>High activity</span>
+            </div>
+          </div>
+          <div className="mb-1.5 font-semibold text-white">Color by Category</div>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+            {categories.map(({ key, label, color }) => (
+              <div key={key} className="flex items-center gap-2 text-zinc-300">
+                <div
+                  className="h-3 w-3 rounded-full"
+                  style={{ backgroundColor: color }}
+                />
+                <span>{label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
-    </div>
+    </aside>
   );
 }

@@ -92,6 +92,7 @@ export type DashboardUrlState = {
   comparePeriod?: Period;
   network?: "mainnet" | "testnet";
   flowMode?: "graph" | "table";
+  edgeScale?: "linear" | "log";
   egoAddress?: string;
   /**
    * Treemap period-over-period diff overlay (issue #447). Encoded as
@@ -133,6 +134,9 @@ export function parseDashboardUrlSearch(
   const flowMode = params.get("flowMode");
   if (flowMode === "graph" || flowMode === "table") next.flowMode = flowMode;
 
+  const edgeScale = params.get("edgeScale");
+  if (edgeScale === "linear" || edgeScale === "log") next.edgeScale = edgeScale;
+
   const egoAddress = params.get("ego");
   if (egoAddress && isValidStellarAddress(egoAddress)) {
     next.egoAddress = egoAddress;
@@ -158,6 +162,7 @@ export function writeDashboardUrlSearch(input: {
   comparePeriod?: Period | null;
   network?: "mainnet" | "testnet";
   flowMode?: "graph" | "table" | null;
+  edgeScale?: "linear" | "log" | null;
   egoAddress?: string | null;
   chartView?: ChartViewId;
   searchQuery?: string;
@@ -187,6 +192,12 @@ export function writeDashboardUrlSearch(input: {
 
   if (input.flowMode) params.set("flowMode", input.flowMode);
   else params.delete("flowMode");
+
+  if (input.edgeScale && input.edgeScale !== "linear") {
+    params.set("edgeScale", input.edgeScale);
+  } else {
+    params.delete("edgeScale");
+  }
 
   if (input.egoAddress) params.set("ego", input.egoAddress);
   else params.delete("ego");
