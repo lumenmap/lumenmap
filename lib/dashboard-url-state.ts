@@ -1,4 +1,5 @@
 import { isValidPeriod } from "@/lib/periods";
+import { validateBaselineSelection, type BaselineWindow } from "@/lib/comparison";
 import type { DashboardMetricId, Period, TreemapNode } from "@/lib/types";
 import type { ChartViewId, TreemapViewId } from "@/lib/constants";
 import { CHART_VIEWS, TREEMAP_VIEWS } from "@/lib/constants";
@@ -90,6 +91,8 @@ export type DashboardUrlState = {
   pathSegments: string[];
   searchQuery?: string;
   comparePeriod?: Period;
+  baseline?: BaselineWindow;
+  baselineWarning?: string;
   network?: "mainnet" | "testnet";
   flowMode?: "graph" | "table";
   egoAddress?: string;
@@ -117,6 +120,17 @@ export function parseDashboardUrlSearch(
 
   const compare = params.get("compare");
   if (isValidPeriod(compare)) next.comparePeriod = compare;
+
+  const primaryForBaseline = next.period ?? "7d";
+  const rawBaseline = params.get("baseline");
+  if (rawBaseline !== null) {
+    const baselineCheck = validateBaselineSelection(primaryForBaseline, rawBaseline);
+    if (baselineCheck.valid && baselineCheck.baseline) {
+      next.baseline = baselineCheck.baseline;
+    } else if (!baselineCheck.valid) {
+      next.baselineWarning = baselineCheck.warning;
+    }
+  }
 
   const metric = params.get("metric");
   if (isValidMetric(metric)) next.metric = metric;
@@ -156,6 +170,7 @@ export function writeDashboardUrlSearch(input: {
   path: TreemapNode[];
   currentSearch?: string;
   comparePeriod?: Period | null;
+  baseline?: BaselineWindow | null;
   network?: "mainnet" | "testnet";
   flowMode?: "graph" | "table" | null;
   egoAddress?: string | null;
@@ -178,6 +193,8 @@ export function writeDashboardUrlSearch(input: {
   }
   if (input.comparePeriod) params.set("compare", input.comparePeriod);
   else if (!params.get("compare")?.includes(",")) params.delete("compare");
+  if (input.baseline) params.set("baseline", input.baseline);
+  else params.delete("baseline");
   if (input.searchQuery) params.set("q", input.searchQuery);
   else params.delete("q");
 

@@ -5,10 +5,18 @@ import { PERIOD_OPTIONS, parseCustomPeriod } from "@/lib/periods";
 import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/components/dashboard/DashboardProvider";
 import { CustomDateRangePicker } from "@/components/dashboard/CustomDateRangePicker";
+import type { BaselineWindow } from "@/lib/comparison";
 import type { Period } from "@/lib/types";
 
 export function PeriodSelector() {
-  const { period, setPeriod, comparePeriod, setComparePeriod } = useDashboard();
+  const {
+    period,
+    setPeriod,
+    comparePeriod,
+    setComparePeriod,
+    baseline,
+    setBaseline,
+  } = useDashboard();
   const groupRef = useRef<HTMLDivElement>(null);
   const [showCustomPicker, setShowCustomPicker] = useState(false);
   const customButtonRef = useRef<HTMLDivElement>(null);
@@ -99,15 +107,25 @@ export function PeriodSelector() {
       <label className="flex items-center justify-end gap-2 text-xs text-text-secondary">
         Compare with
         <select
-          value={comparePeriod ?? ""}
-          onChange={(event) =>
-            setComparePeriod(
-              event.target.value ? (event.target.value as typeof period) : null,
-            )
-          }
+          aria-label="Compare with baseline window"
+          value={baseline ?? comparePeriod ?? ""}
+          onChange={(event) => {
+            const val = event.target.value;
+            if (!val) {
+              setComparePeriod(null);
+              setBaseline?.(null);
+            } else if (val === "prev") {
+              setComparePeriod(null);
+              setBaseline?.("prev");
+            } else {
+              setComparePeriod(val as typeof period);
+              setBaseline?.(val as BaselineWindow);
+            }
+          }}
           className="rounded-md border border-border bg-background px-2 py-1.5 text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <option value="">Off</option>
+          <option value="prev">Previous window (prev)</option>
           {PERIOD_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
