@@ -41,6 +41,7 @@
     "test:e2e:flow": "FLOW_FIXTURE_MODE=1 playwright test e2e/flow.spec.ts",
     "changelog:generate": "node scripts/generate-changelog.mjs",
     "test:changelog": "node --test scripts/generate-changelog.test.mjs",
+    "summary:weekly": "npx tsx scripts/generate-weekly-summary.ts",
     "wave:size-labels": "node scripts/label-wave-issues-by-size.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
