@@ -10,6 +10,8 @@ import {
   type TreemapDelta,
 } from "@/lib/treemap-diff";
 import { cn, formatExactNumber, formatPercent } from "@/lib/utils";
+import { TABLE_DENSITY_CLASSES, useTableDensity } from "@/lib/table-density";
+import { TableDensityToggle } from "@/components/dashboard/TableDensityToggle";
 
 /**
  * Diff overlay data for the table (issue #447). `deltas` is the whole-tree
@@ -197,6 +199,7 @@ export function TreemapDataTable({
 }: TreemapDataTableProps) {
   const [sortKey, setSortKey] = useState<SortKey>("value");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const [density, setDensity] = useTableDensity();
 
   const rows = useMemo(() => {
     const deltaFor = (node: TreemapNode): TreemapDelta | undefined => {
@@ -272,17 +275,24 @@ export function TreemapDataTable({
 
   return (
     <div className="space-y-2">
-      <p className="text-xs text-zinc-500">
-        Exact values for <span className="text-zinc-300">{levelName}</span>{" "}
-        ({formatExactNumber(levelTotal)} {UNIT_LABEL} total)
-        {diff
-          ? " · Δ compares each row against the previous equal-length window"
-          : ""}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-zinc-500">
+          Exact values for <span className="text-zinc-300">{levelName}</span>{" "}
+          ({formatExactNumber(levelTotal)} {UNIT_LABEL} total)
+          {diff
+            ? " · Δ compares each row against the previous equal-length window"
+            : ""}
+        </p>
+        <TableDensityToggle density={density} onChange={setDensity} />
+      </div>
       <div className="overflow-x-auto rounded-xl border border-white/5 bg-black/20">
         <table
+          data-density={density}
           className={cn(
-            "w-full border-collapse text-sm",
+            "w-full border-collapse",
+            TABLE_DENSITY_CLASSES[density].table,
+            density === "compact" &&
+              "[&_td]:px-2.5 [&_td]:py-1.5 [&_th]:py-1.5 [&_tbody_tr]:min-h-11 sm:[&_tbody_tr]:min-h-8",
             diff ? "min-w-[44rem]" : "min-w-[36rem]",
           )}
         >
