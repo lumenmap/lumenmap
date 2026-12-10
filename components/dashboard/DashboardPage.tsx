@@ -257,7 +257,7 @@ function DashboardContent() {
       />
       )}
 
-      {/* Methodology link */}
+      {/* Methodology & Labs links */}
       <p className="text-center text-xs text-zinc-500">
         <a
           href="/methodology"
@@ -266,6 +266,13 @@ function DashboardContent() {
           Metric methodology
         </a>
         {" · "}definitions on each KPI
+        {" · "}
+        <a
+          href="/labs"
+          className="text-stellar-light hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stellar rounded-sm"
+        >
+          Experimental labs
+        </a>
       </p>
     </div>
   );
