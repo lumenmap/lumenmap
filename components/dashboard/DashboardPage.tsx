@@ -27,6 +27,7 @@ import { AssetVolumePanel } from "@/components/dashboard/AssetVolumePanel";
 import { AssetLeaderboard } from "@/components/dashboard/AssetLeaderboard";
 import { SorobanFeePanel } from "@/components/dashboard/SorobanFeePanel";
 import { NetworkFeePressurePanel } from "@/components/dashboard/NetworkFeePressurePanel";
+import { FeeBurnPanel } from "@/components/dashboard/FeeBurnPanel";
 import { PeriodSelector } from "@/components/dashboard/PeriodSelector";
 import { DashboardSearch } from "@/components/dashboard/DashboardSearch";
 import { AddressComparisonPanel } from "@/components/dashboard/AddressComparisonPanel";
@@ -227,7 +228,10 @@ function DashboardContent() {
                 <ProtocolBarChart />
                 <ActivityHeatmap />
                 <TimeSeriesChart />
-                <NetworkFeePressurePanel />
+                <div id="network-fee-pressure">
+                  <NetworkFeePressurePanel />
+                </div>
+                <FeeBurnPanel />
                 <HourOfWeekHeatmap />
               </div>
             ),
