@@ -5,6 +5,11 @@ import { hierarchy, treemap, treemapSquarify } from "d3-hierarchy";
 import type { HierarchyNode } from "d3-hierarchy";
 import { ChevronRight } from "lucide-react";
 import { CATEGORY_COLORS } from "@/lib/constants";
+import {
+  buildBreadcrumbSegments,
+  normalizeDrillPath,
+  resolveJumpPath,
+} from "@/lib/treemap-breadcrumbs";
 import { PATTERN_DEFS, PATTERN_OPACITY, getCategoryPatternId } from "@/lib/treemap-patterns";
 import type { SelectedNode, TreemapNode } from "@/lib/types";
 import {
@@ -250,23 +255,25 @@ export function D3Treemap({
     [levelTotal, onSelect, tileLookup, path, root, announce],
   );
 
+  const navRef = useRef<HTMLElement>(null);
+  const normalizedPath = useMemo(() => normalizeDrillPath(root, path), [root, path]);
+  const breadcrumbs = useMemo(
+    () => buildBreadcrumbSegments(root, normalizedPath),
+    [root, normalizedPath],
+  );
+
   const navigateTo = useCallback(
     (index: number) => {
-      let targetNode: TreemapNode;
-      let newPath: TreemapNode[];
-      if (index < 0) {
-        targetNode = root;
-        newPath = [root];
-      } else {
-        targetNode = path[index];
-        newPath = [root, ...path.slice(0, index + 1)];
-      }
+      const { nextPath, targetNode, level, trail } = resolveJumpPath(
+        root,
+        normalizedPath,
+        index,
+      );
 
       const value = getNodeValue(targetNode);
-      const level = index < 0 ? 0 : index + 1;
       const childCount =
         targetNode.children?.length ?? targetNode.meta?.childCount ?? 0;
-      const pathString = newPath.map((n) => n.name).join(" > ");
+      const pathString = trail.map((n) => n.name).join(" > ");
       const childrenText =
         childCount > 0 ? `${childCount} children available` : "no children";
 
@@ -274,13 +281,29 @@ export function D3Treemap({
         `Navigated to ${targetNode.name} via breadcrumbs. Level ${level}. Value: ${formatNumber(value)} operations. Current path: ${pathString}. Available children: ${childrenText}.`,
       );
 
-      if (index < 0) {
-        setPath([]);
-        return;
-      }
-      setPath((current) => current.slice(0, index + 1));
+      setPath(nextPath);
     },
-    [root, path, announce],
+    [root, normalizedPath, announce, setPath],
+  );
+
+  const handleBreadcrumbKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+      const count = breadcrumbs.length;
+      if (count === 0) return;
+      let target = -1;
+      if (e.key === "ArrowRight") target = (idx + 1) % count;
+      else if (e.key === "ArrowLeft") target = (idx - 1 + count) % count;
+      else if (e.key === "Home") target = 0;
+      else if (e.key === "End") target = count - 1;
+      if (target !== -1) {
+        e.preventDefault();
+        const buttons = navRef.current?.querySelectorAll<HTMLButtonElement>(
+          '[data-testid="treemap-breadcrumb"]',
+        );
+        buttons?.[target]?.focus();
+      }
+    },
+    [breadcrumbs.length],
   );
 
   
@@ -314,38 +337,61 @@ export function D3Treemap({
     setHoveredId(null);
   }, []);
 
-  const breadcrumbs = [root, ...path];
-
   return (
     <div ref={containerRef} className="flex h-full min-h-0 w-full flex-col">
       {/* Breadcrumb nav — min-h-[44px] ensures the row meets touch target height.
           Each Button uses size="sm" which is already h-11 (44px). The shrink-0
           prevents the row from compressing on small containers. */}
-      <nav
-        aria-label="Treemap navigation"
-        className="mb-2 flex min-h-[44px] shrink-0 flex-wrap items-center gap-0.5 text-xs text-zinc-400"
-      >
-        {breadcrumbs.map((crumb, index) => (
-          <div key={`${crumb.name}-${index}`} className="flex items-center">
-            {index > 0 ? (
-              <ChevronRight
-                className="h-3 w-3 shrink-0 text-zinc-600"
-                aria-hidden="true"
-              />
-            ) : null}
-            <Button
-              variant="ghost"
-              size="sm"
-              data-testid="treemap-breadcrumb"
-              className="px-2 text-xs text-zinc-300 hover:text-white"
-              onClick={() => navigateTo(index - 1)}
-              aria-current={index === breadcrumbs.length - 1 ? "page" : undefined}
+      <div className="mb-2 flex min-h-[44px] shrink-0 flex-wrap items-center justify-between gap-2">
+        <nav
+          ref={navRef}
+          aria-label="Treemap navigation"
+          className="flex flex-wrap items-center gap-0.5 text-xs text-zinc-400"
+        >
+          {breadcrumbs.map((crumb, index) => (
+            <div key={`${crumb.name}-${index}`} className="flex items-center">
+              {index > 0 ? (
+                <ChevronRight
+                  className="h-3 w-3 shrink-0 text-zinc-600"
+                  aria-hidden="true"
+                />
+              ) : null}
+              <Button
+                variant="ghost"
+                size="sm"
+                data-testid="treemap-breadcrumb"
+                data-level={crumb.level}
+                aria-label={`Jump to level ${crumb.level}: ${crumb.name}`}
+                className="px-2 text-xs text-zinc-300 hover:text-white"
+                onClick={() => navigateTo(crumb.pathIndex)}
+                onKeyDown={(e) => handleBreadcrumbKeyDown(e, index)}
+                aria-current={crumb.isCurrent ? "page" : undefined}
+              >
+                {crumb.name}
+              </Button>
+            </div>
+          ))}
+        </nav>
+
+        {breadcrumbs.length > 1 ? (
+          <label className="flex items-center gap-1.5 text-xs text-zinc-400">
+            <span className="sr-only">Jump to level</span>
+            <select
+              aria-label="Jump to drill level"
+              data-testid="treemap-jump-level"
+              value={String(breadcrumbs[breadcrumbs.length - 1]?.pathIndex ?? -1)}
+              onChange={(e) => navigateTo(Number(e.target.value))}
+              className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              {crumb.name}
-            </Button>
-          </div>
-        ))}
-      </nav>
+              {breadcrumbs.map((crumb) => (
+                <option key={crumb.level} value={String(crumb.pathIndex)}>
+                  L{crumb.level}: {crumb.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </div>
 
       <div ref={chartRef} className="min-h-0 flex-1">
         <svg
