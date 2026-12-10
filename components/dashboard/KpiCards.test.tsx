@@ -87,4 +87,59 @@ describe("KpiCards", () => {
       container.remove();
     }
   });
+
+  it("supports pinning, unpinning, reordering, and resetting KPI cards", () => {
+    window.localStorage.clear();
+    mockUseDashboard.mockReturnValue({
+      data: {
+        sourceTimestamp: "2026-09-29T00:00:00Z",
+        timeseries: { buckets: [] },
+        kpis: {
+          totalOps: { kind: "operations", unit: "ops", value: 10 },
+          sorobanShare: { kind: "share", unit: "percent", value: 25 },
+          topCategory: "payments",
+          activeContracts: { kind: "entity_count", unit: "count", value: 5 },
+          activeWallets: { kind: "entity_count", unit: "count", value: 8 },
+          activeDestinationAccounts: { kind: "entity_count", unit: "count", value: 4 },
+        },
+      },
+      isLoading: false,
+    });
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      act(() => {
+        root.render(<KpiCards />);
+      });
+
+      act(() => {
+        getByTestId(container, "kpi-customize-toggle").click();
+      });
+
+      act(() => {
+        getByTestId(container, "kpi-pin-topCategory").click();
+      });
+      expect(container.querySelector('[data-testid="kpi-card-topCategory"]')).toBeNull();
+
+      act(() => {
+        getByTestId(container, "kpi-move-left-sorobanShare").click();
+      });
+      const cards = Array.from(container.querySelectorAll('[data-testid^="kpi-card-"]')).map(
+        (el) => el.getAttribute("data-testid"),
+      );
+      expect(cards[0]).toBe("kpi-card-sorobanShare");
+
+      act(() => {
+        getByTestId(container, "kpi-reset-defaults").click();
+      });
+      expect(container.querySelector('[data-testid="kpi-card-topCategory"]')).not.toBeNull();
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+      window.localStorage.clear();
+    }
+  });
 });
