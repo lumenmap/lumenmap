@@ -18,6 +18,7 @@ describe("dashboard metric definitions", () => {
       "activeContracts",
       "activeDestinationAccounts",
       "activeWallets",
+      "opsPerActiveWallet",
       "sorobanShare",
       "topCategory",
       "totalOps",

@@ -379,6 +379,11 @@ export interface ActivityKpis {
     unit: "count";
     value: number;
   };
+  opsPerActiveWallet?: {
+    kind: "ratio";
+    unit: "ops_per_wallet";
+    value: number | null;
+  } | null;
 }
 
 export interface TreemapCoverage {

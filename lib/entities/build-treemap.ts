@@ -7,6 +7,7 @@ import {
   TYPE_TO_GROUP,
 } from "@/lib/constants";
 import { getDisplayName, lookupEntity } from "@/lib/entities/registry";
+import { computeOpsPerActiveWallet } from "@/lib/metrics/ops-per-wallet";
 import type {
   AccountRow,
   ActiveSourceAccountsRow,
@@ -892,6 +893,11 @@ export function buildKpis(
       kind: "entity_count",
       unit: "count",
       value: activeDestinationCount,
+    },
+    opsPerActiveWallet: {
+      kind: "ratio",
+      unit: "ops_per_wallet",
+      value: computeOpsPerActiveWallet(totalOps, activeWalletCount).value,
     },
   };
 }

@@ -9,6 +9,7 @@ export type KpiMetricId =
   | "topCategory"
   | "activeContracts"
   | "activeWallets"
+  | "opsPerActiveWallet"
   | "activeDestinationAccounts";
 
 export interface MetricDefinition {
@@ -90,6 +91,17 @@ export const METRIC_DEFINITIONS: Record<KpiMetricId, MetricDefinition> = {
       "Destination semantics differ from source wallets; contract recipients and muxed accounts are excluded.",
     methodologySection: "active-destination-accounts",
     methodologyHref: methodologyPath("active-destination-accounts"),
+  },
+  opsPerActiveWallet: {
+    id: "opsPerActiveWallet",
+    title: "Ops / Active Wallet",
+    definition:
+      "Average closed operations divided by distinct active source wallets in the selected period.",
+    unit: "ops per active wallet",
+    limitation:
+      "High-frequency bots and custodial batchers can inflate ops per wallet; unavailable when active wallets equal zero.",
+    methodologySection: "ops-per-active-wallet",
+    methodologyHref: methodologyPath("ops-per-active-wallet"),
   },
 };
 

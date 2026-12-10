@@ -13,6 +13,7 @@ export type MethodologySectionId =
   | "claimable-velocity"
   | "tvl"
   | "active-accounts"
+  | "ops-per-active-wallet"
   | "active-destination-accounts"
   | "active-contracts"
   | "soroban-share"
@@ -385,6 +386,24 @@ export const METHODOLOGY_SECTIONS: MethodologySection[] = [
     limitations: [
       "Recent intervals can under-report until the next Hubble refresh.",
       "API responses may be cached for several minutes server-side.",
+    ],
+  },
+  {
+    id: "ops-per-active-wallet",
+    title: "Operations per active wallet",
+    summary:
+      "Average number of closed Stellar operations per distinct active source account over the selected period.",
+    unit: "operations per active wallet (ratio)",
+    aggregation:
+      "`Total Operations / Active Wallets`. Soft-fails to unavailable when active wallet count is zero or either input is missing.",
+    timeBasis: "Same selected period bounds as operations and active wallets.",
+    source:
+      "Derived from `/api/v1/activity` `totalOps` and `activeWallets` counts.",
+    inclusions: ["All closed operations and distinct source wallets in period"],
+    exclusions: ["Periods with zero active wallets (division guard)"],
+    limitations: [
+      "Automated bots, arbitrageurs, and high-frequency batchers can raise operations per wallet significantly without indicating organic human usage.",
+      "Custodians and exchange aggregators map many underlying users to a small set of source accounts.",
     ],
   },
 ];

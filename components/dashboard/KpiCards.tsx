@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, ArrowDown, Boxes, Layers, Wallet, Zap } from "lucide-react";
+import { Activity, ArrowDown, Boxes, Layers, TrendingUp, Wallet, Zap } from "lucide-react";
 import { useDashboard } from "@/components/dashboard/DashboardProvider";
 import { Sparkline } from "@/components/dashboard/Sparkline";
 import {
@@ -15,6 +15,10 @@ import {
   METRIC_DEFINITIONS,
   type KpiMetricId,
 } from "@/lib/metrics/definitions";
+import {
+  computeOpsPerActiveWallet,
+  formatOpsPerActiveWallet,
+} from "@/lib/metrics/ops-per-wallet";
 import { formatNumber, formatPercent } from "@/lib/utils";
 
 const KPI_CONFIG = [
@@ -42,6 +46,11 @@ const KPI_CONFIG = [
     key: "activeWallets" as const satisfies KpiMetricId,
     icon: Wallet,
     format: (value: number) => formatNumber(value),
+  },
+  {
+    key: "opsPerActiveWallet" as const satisfies KpiMetricId,
+    icon: TrendingUp,
+    format: (value: number) => formatOpsPerActiveWallet(value),
   },
   {
     key: "activeDestinationAccounts" as const satisfies KpiMetricId,
@@ -77,7 +86,7 @@ export function KpiCards() {
   if (isLoading || !data) {
     return (
       <div
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4 xl:grid-cols-6"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4 xl:grid-cols-7"
         aria-busy="true"
       >
         {KPI_CONFIG.map((item) => (
@@ -110,12 +119,22 @@ export function KpiCards() {
     ),
   };
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4 xl:grid-cols-6">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4 xl:grid-cols-7">
       {KPI_CONFIG.map((item) => {
         const Icon = item.icon;
         const definition = METRIC_DEFINITIONS[item.key];
         const kpi = data.kpis[item.key];
-        const value = typeof kpi === "string" ? kpi : kpi?.value;
+        const value =
+          item.key === "opsPerActiveWallet"
+            ? kpi && typeof kpi === "object" && "value" in kpi
+              ? kpi.value
+              : computeOpsPerActiveWallet(
+                  data.kpis.totalOps?.value,
+                  data.kpis.activeWallets?.value,
+                ).value
+            : typeof kpi === "string"
+              ? kpi
+              : kpi?.value;
         const points = series[item.key];
         return (
           <Card key={item.key}>
