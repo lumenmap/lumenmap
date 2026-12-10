@@ -19,6 +19,7 @@ Thank you for your interest in contributing. This guide covers everything you ne
 - [Address list import fixture](#address-list-import-fixture)
 - [Entity registry](#entity-registry)
 - [Issue sizing (Wave estimate guide)](#issue-sizing-wave-estimate-guide)
+- [Good-first-issue playbook](#good-first-issue-playbook)
 - [Branch and PR workflow](#branch-and-pr-workflow)
 - [Changelog workflow](#changelog-workflow)
 - [Soft real-time freshness channel (SSE)](#soft-real-time-freshness-channel-sse)
@@ -550,6 +551,56 @@ data: {"epoch":1774191600000,"generatedAt":"2026-10-22T14:40:00.000Z","keys":["a
 - **Fixture onboarding:** The dev-only onboarding panel must never render in production builds. Verify with a component test that toggles `NODE_ENV` between `development` and `production`.
 - **Entity additions:** Small additions to `data/entities.json` can be bundled into a single PR. Large batch updates should be their own PR.
 - **No credentials in commits:** Double-check that `gcp-sa.json` and `.env.local` are not staged.
+
+---
+
+## Good-first-issue playbook
+
+This playbook helps new Wave contributors pick safe, credential-free first PRs and helps maintainers label `good first issue` tasks consistently with the [Wave sizing guide](#issue-sizing-wave-estimate-guide).
+
+### Good-first criteria
+
+A task is a good fit for a first PR when it can be completed and verified locally in **fixture mode** (`LUMENMAP_DATA_SOURCE=fixture`, no GCP or BigQuery access required):
+
+- Scoped to 1-2 files or a single UI component, fixture, entity entry, or doc section.
+- Deterministic acceptance criteria that do not depend on live Hubble data or BigQuery schema changes.
+- Verifiable locally with offline scripts.
+
+### Required checks before opening a PR
+
+Run these checks locally in fixture mode before pushing:
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+```
+
+If your PR updates `data/entities.json`, also run:
+
+```bash
+npm run entities:validate
+npm run test:entities
+```
+
+### Common pitfalls
+
+- **BigQuery credentials:** Do not call BigQuery directly in client or fixture-only code, and never stage `gcp-sa.json` or `.env.local`. Keep fixture-mode paths (`lib/hubble/fixture.ts`) working when `GOOGLE_APPLICATION_CREDENTIALS` and `GCP_SERVICE_ACCOUNT_KEY` are unset.
+- **Accessibility (a11y):** Interactive dashboard controls (buttons, treemap items, filters, modals/sheets) need keyboard navigation, visible focus states, semantic labels (`aria-label` / `label`), and sufficient contrast.
+- **PR template:** Fill out [`.github/pull_request_template.md`](.github/pull_request_template.md), including the *API partial-failure behavior* section if your change touches an API route or query.
+
+### Example issue archetypes
+
+1. **Dashboard UI & accessibility polish** (e.g., keyboard shortcuts, responsive layout, or focus/ARIA improvements under `components/dashboard/`).
+2. **Curated entity registry additions** (adding verified Stellar addresses/labels in `data/entities.json` and validating with `npm run entities:validate`).
+3. **Documentation & fixture workflows** (clarifying setup, metric definitions, or contributor guides in `CONTRIBUTING.md` and `docs/`).
+
+### Maintainer checklist for `good first issue` labeling
+
+- [ ] Reproducible and testable completely in fixture mode without GCP credentials.
+- [ ] Scoped to a clear, self-contained change (matches `trivial` or `small` Wave sizing).
+- [ ] Acceptance criteria and target files are listed in the issue body.
+- [ ] No blocking dependency on live BigQuery migrations or unreleased backend endpoints.
 
 ---
 
