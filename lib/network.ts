@@ -84,3 +84,116 @@ export function isMetricSupportedOnNetwork(
 export function unsupportedMetricMessage(metric: string): string {
   return `${metric} is not available on Stellar testnet yet. Switch to mainnet or pick a supported metric.`;
 }
+
+export interface NetworkDeepLinkResult {
+  network: DashboardNetworkId;
+  explicit: boolean;
+  fellBack: boolean;
+  reason: "ok" | "mixed" | "invalid";
+  warning: string | null;
+}
+
+/**
+ * Validate URL `network` parameters cleanly without silently mixing networks.
+ */
+export function parseNetworkDeepLink(search: string): NetworkDeepLinkResult {
+  const params = new URLSearchParams(
+    search.startsWith("?") ? search.slice(1) : search,
+  );
+  const rawValues = params
+    .getAll("network")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry.length > 0);
+
+  if (rawValues.length === 0) {
+    if (params.has("network")) {
+      return {
+        network: "mainnet",
+        explicit: true,
+        fellBack: true,
+        reason: "invalid",
+        warning:
+          "Empty network parameter ignored; switched back to Stellar Mainnet.",
+      };
+    }
+    return {
+      network: "mainnet",
+      explicit: false,
+      fellBack: false,
+      reason: "ok",
+      warning: null,
+    };
+  }
+
+  const normalizedUnique = Array.from(
+    new Set(
+      rawValues.flatMap((entry) =>
+        entry
+          .split(",")
+          .map((part) => part.trim())
+          .filter(Boolean),
+      ),
+    ),
+  );
+
+  if (normalizedUnique.length > 1) {
+    return {
+      network: "mainnet",
+      explicit: true,
+      fellBack: true,
+      reason: "mixed",
+      warning:
+        "Mixed network link refused (cannot combine networks in one view); switched to Stellar Mainnet.",
+    };
+  }
+
+  const candidate = normalizedUnique[0];
+  if (isDashboardNetworkId(candidate)) {
+    return {
+      network: candidate,
+      explicit: true,
+      fellBack: false,
+      reason: "ok",
+      warning: null,
+    };
+  }
+
+  return {
+    network: "mainnet",
+    explicit: true,
+    fellBack: true,
+    reason: "invalid",
+    warning: `Unsupported network "${candidate}" in link; switched to Stellar Mainnet.`,
+  };
+}
+
+export function getNetworkBannerMeta(
+  network: DashboardNetworkId,
+  source?: string | null,
+): {
+  visible: boolean;
+  badge: string;
+  title: string;
+  description: string;
+  packLabel: string | null;
+} {
+  if (network === "mainnet") {
+    return {
+      visible: false,
+      badge: "MAINNET",
+      title: "Stellar Mainnet",
+      description: "Live Stellar Mainnet activity view.",
+      packLabel: null,
+    };
+  }
+  const packLabel = source === "fixture" ? "Fixture testnet pack" : null;
+  return {
+    visible: true,
+    badge: "TESTNET",
+    title: "Viewing Stellar Testnet data",
+    description: packLabel
+      ? `${packLabel}: synthetic/testnet preview data. Production mainnet metrics and USD/XLM comparisons do not apply.`
+      : "Testnet charts reflect test network activity only. Switch back to Mainnet before reading production ecosystem metrics.",
+    packLabel,
+  };
+}
