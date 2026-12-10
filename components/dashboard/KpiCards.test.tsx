@@ -87,4 +87,61 @@ describe("KpiCards", () => {
       container.remove();
     }
   });
+
+  it("renders formatted opsPerActiveWallet when derived and soft-fails when activeWallets is zero", () => {
+    mockUseDashboard.mockReturnValue({
+      data: {
+        sourceTimestamp: "2026-09-29T00:00:00Z",
+        timeseries: { buckets: [] },
+        kpis: {
+          totalOps: { kind: "operations", unit: "ops", value: 250 },
+          sorobanShare: { kind: "share", unit: "percent", value: 25 },
+          topCategory: "payments",
+          activeContracts: { kind: "entity_count", unit: "count", value: 4 },
+          activeWallets: { kind: "entity_count", unit: "count", value: 20 },
+          activeDestinationAccounts: { kind: "entity_count", unit: "count", value: 15 },
+        },
+      },
+      isLoading: false,
+    });
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      act(() => {
+        root.render(<KpiCards />);
+      });
+      expect(getByTestId(container, "kpi-value-opsPerActiveWallet").textContent).toBe(
+        "12.5 ops/wallet",
+      );
+
+      mockUseDashboard.mockReturnValue({
+        data: {
+          sourceTimestamp: "2026-09-29T00:00:00Z",
+          timeseries: { buckets: [] },
+          kpis: {
+            totalOps: { kind: "operations", unit: "ops", value: 250 },
+            sorobanShare: { kind: "share", unit: "percent", value: 25 },
+            topCategory: "payments",
+            activeContracts: { kind: "entity_count", unit: "count", value: 4 },
+            activeWallets: { kind: "entity_count", unit: "count", value: 0 },
+            activeDestinationAccounts: { kind: "entity_count", unit: "count", value: 0 },
+          },
+        },
+        isLoading: false,
+      });
+
+      act(() => {
+        root.render(<KpiCards />);
+      });
+      expect(getByTestId(container, "kpi-value-opsPerActiveWallet").textContent).toBe(
+        "Unavailable",
+      );
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+    }
+  });
 });

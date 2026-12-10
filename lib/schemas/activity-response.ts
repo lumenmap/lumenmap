@@ -63,6 +63,14 @@ export const activityKpisSchema = z.object({
     .extend({ value: finiteNumberSchema.nullable().optional() })
     .nullable()
     .optional(),
+  opsPerActiveWallet: z
+    .object({
+      kind: z.literal("ratio"),
+      unit: z.literal("ops_per_wallet"),
+      value: finiteNumberSchema.nullable(),
+    })
+    .nullable()
+    .optional(),
 });
 
 export const treemapNodeTypeSchema = z.enum([
