@@ -280,10 +280,17 @@ export interface AccountCounterpartyRow {
   op_count: number;
 }
 
+export interface AssetIssuerFlags {
+  authRequired?: boolean;
+  authRevocable?: boolean;
+  clawbackEnabled?: boolean;
+}
+
 export interface AssetPaymentVolumeRow {
   asset: AssetIdentity;
   amount: string;
   opCount: number;
+  flags?: AssetIssuerFlags;
 }
 
 export interface LiquidityFlowSubtypeShare {
