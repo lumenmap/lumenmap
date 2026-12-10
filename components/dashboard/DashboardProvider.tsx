@@ -20,6 +20,7 @@ import {
 import { findTreemapPath, type SearchResult } from "@/lib/search";
 import { materializeSnapshot } from "@/lib/snapshots/materialize";
 import type { ResearchSnapshot } from "@/lib/snapshots/types";
+import type { BaselineWindow } from "@/lib/comparison";
 import type {
   ActivityVisualizationResponse,
   ActivityWindow,
@@ -37,6 +38,10 @@ interface DashboardContextValue {
   setPeriod: (period: Period) => void;
   comparePeriod: Period | null;
   setComparePeriod: (period: Period | null) => void;
+  baseline?: BaselineWindow | null;
+  setBaseline?: (baseline: BaselineWindow | null) => void;
+  baselineWarning?: string | null;
+  dismissBaselineWarning?: () => void;
   comparisonData?: ActivityVisualizationResponse;
   comparisonLoading: boolean;
   comparisonError: Error | null;
@@ -196,6 +201,8 @@ export function DashboardProvider({
   const readOnly = snapshot != null;
   const [period, setPeriodState] = useState<Period>(snapshot?.period ?? "1d");
   const [comparePeriod, setComparePeriod] = useState<Period | null>(null);
+  const [baseline, setBaseline] = useState<BaselineWindow | null>(null);
+  const [baselineWarning, setBaselineWarning] = useState<string | null>(null);
   const [treemapDiff, setTreemapDiffState] = useState(false);
   const [treemapView, setTreemapViewState] = useState<TreemapViewId>(
     snapshot && snapshot.view !== "flow" ? snapshot.view : "events",
@@ -245,6 +252,8 @@ export function DashboardProvider({
       }
       if (parsed.period) setPeriodState(parsed.period);
       if (parsed.comparePeriod) setComparePeriod(parsed.comparePeriod);
+      if (parsed.baseline) setBaseline(parsed.baseline);
+      if (parsed.baselineWarning) setBaselineWarning(parsed.baselineWarning);
       if (parsed.treemapDiff) setTreemapDiffState(true);
       if (parsed.metric) setMetricState(parsed.metric);
       if (parsed.view) setTreemapViewState(parsed.view);
@@ -331,10 +340,14 @@ export function DashboardProvider({
     staleTime: 60_000,
   });
 
+  const effectiveComparison = baseline ?? comparePeriod;
   const comparisonQuery = useQuery({
-    queryKey: ["activity", comparePeriod, network],
-    queryFn: () => fetchActivity(comparePeriod as Period, network),
-    enabled: urlReady && comparePeriod !== null && !readOnly,
+    queryKey: ["activity", effectiveComparison, period, network],
+    queryFn: () =>
+      effectiveComparison === "prev"
+        ? fetchActivity(period, network, "prev")
+        : fetchActivity(effectiveComparison as Period, network),
+    enabled: urlReady && effectiveComparison !== null && !readOnly,
     staleTime: 60_000,
   });
 
@@ -372,6 +385,7 @@ export function DashboardProvider({
       searchQuery,
       currentSearch: window.location.search,
       comparePeriod,
+      baseline,
       network,
       flowMode,
       egoAddress,
@@ -389,7 +403,7 @@ export function DashboardProvider({
         `${window.location.pathname}${next}`,
       );
     }
-  }, [urlReady, period, metric, treemapView, chartView, visualization, searchQuery, activeLevelPath, comparePeriod, network, flowMode, egoAddress, treemapDiff]);
+  }, [urlReady, period, metric, treemapView, chartView, visualization, searchQuery, activeLevelPath, comparePeriod, baseline, network, flowMode, egoAddress, treemapDiff]);
 
   const selectSearchResult = useCallback(
     (result: SearchResult) => {
@@ -426,6 +440,14 @@ export function DashboardProvider({
       setPeriod: handleSetPeriod,
       comparePeriod,
       setComparePeriod: handleSetComparePeriod,
+      baseline,
+      setBaseline: (next: BaselineWindow | null) => {
+        if (readOnly) return;
+        setBaselineWarning(null);
+        setBaseline(next);
+      },
+      baselineWarning,
+      dismissBaselineWarning: () => setBaselineWarning(null),
       comparisonData: comparisonQuery.data,
       comparisonLoading:
         comparisonQuery.isLoading || comparisonQuery.isFetching,
@@ -473,6 +495,8 @@ export function DashboardProvider({
       visualization,
       period,
       comparePeriod,
+      baseline,
+      baselineWarning,
       comparisonQuery.data,
       comparisonQuery.isLoading,
       comparisonQuery.isFetching,
