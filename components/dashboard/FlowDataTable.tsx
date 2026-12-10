@@ -5,6 +5,8 @@ import { ArrowDown, ArrowUp, ArrowUpDown, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, formatExactNumber, formatPercent, truncateAddress } from "@/lib/utils";
+import { TABLE_DENSITY_CLASSES, useTableDensity } from "@/lib/table-density";
+import { TableDensityToggle } from "@/components/dashboard/TableDensityToggle";
 import { useDashboard } from "@/components/dashboard/DashboardProvider";
 import type { SelectedNode } from "@/lib/types";
 import {
@@ -462,6 +464,7 @@ export function FlowDataTable({
   const nodeSort = useSort<NodeSortKey>("outflow");
   const dashboard = useOptionalDashboard();
   const [isRetrying, setIsRetrying] = useState(false);
+  const [density, setDensity] = useTableDensity();
   const retryBusy = isRetrying || retryPending;
 
   const handleRetry = async () => {
@@ -637,12 +640,25 @@ export function FlowDataTable({
 
   return (
     <div className="space-y-4">
-      {coverage &&
-      (coverage.sampled || coverage.coveragePercent < 100) ? (
-        <FlowCoverageBadge coverage={coverage} />
-      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {coverage &&
+        (coverage.sampled || coverage.coveragePercent < 100) ? (
+          <FlowCoverageBadge coverage={coverage} />
+        ) : (
+          <span />
+        )}
+        <TableDensityToggle density={density} onChange={setDensity} />
+      </div>
       <div className="overflow-x-auto rounded-xl border border-white/5 bg-black/20">
-        <table className="w-full min-w-[36rem] border-collapse text-sm">
+        <table
+          data-density={density}
+          className={cn(
+            "w-full min-w-[36rem] border-collapse",
+            TABLE_DENSITY_CLASSES[density].table,
+            density === "compact" &&
+              "[&_td]:px-2.5 [&_td]:py-1.5 [&_th]:py-1.5 [&_tbody_tr]:min-h-11 sm:[&_tbody_tr]:min-h-8",
+          )}
+        >
           <caption className="px-3 py-2 text-left texe-xs text-zinc-500">
             {caption} ({formatExactNumber(edges.length)} edges)
           </caption>
