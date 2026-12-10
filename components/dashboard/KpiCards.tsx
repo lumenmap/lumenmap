@@ -15,6 +15,7 @@ import {
   METRIC_DEFINITIONS,
   type KpiMetricId,
 } from "@/lib/metrics/definitions";
+import { buildSorobanShareSeries } from "@/lib/metrics/soroban-share-series";
 import { formatNumber, formatPercent } from "@/lib/utils";
 
 const KPI_CONFIG = [
@@ -101,13 +102,10 @@ export function KpiCards() {
     );
   }
   const buckets = data.timeseries?.buckets ?? [];
+  const sorobanSeries = buildSorobanShareSeries(buckets);
   const series: Partial<Record<KpiMetricId, number[]>> = {
     totalOps: buckets.map((bucket) => bucket.operations),
-    sorobanShare: buckets.map((bucket) =>
-      bucket.operations > 0
-        ? ((bucket.sorobanOperations ?? 0) / bucket.operations) * 100
-        : 0,
-    ),
+    sorobanShare: sorobanSeries.sorobanSharePercent,
   };
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4 xl:grid-cols-6">
@@ -139,7 +137,32 @@ export function KpiCards() {
                 </p>
               ) : null}
               {definition.sparkline && points && points.length > 1 ? (
-                <Sparkline data={points} label={`${definition.title} trend`} />
+                <>
+                  <Sparkline
+                    data={points}
+                    label={
+                      item.key === "sorobanShare"
+                        ? sorobanSeries.accessibleSummary
+                        : `${definition.title} trend`
+                    }
+                    description={
+                      item.key === "sorobanShare"
+                        ? sorobanSeries.accessibleSummary
+                        : undefined
+                    }
+                    showLastPoint={item.key === "sorobanShare"}
+                  />
+                  {item.key === "sorobanShare" && sorobanSeries.latest ? (
+                    <p
+                      data-testid="soroban-share-sparkline-summary"
+                      className="mt-1 truncate text-[11px] text-zinc-400"
+                      title={sorobanSeries.accessibleSummary}
+                    >
+                      Last: {sorobanSeries.latest.sorobanShare.toFixed(1)}% Soroban /{" "}
+                      {sorobanSeries.latest.classicShare.toFixed(1)}% classic
+                    </p>
+                  ) : null}
+                </>
               ) : null}
             </CardContent>
           </Card>

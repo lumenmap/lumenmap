@@ -87,4 +87,44 @@ describe("KpiCards", () => {
       container.remove();
     }
   });
+
+  it("renders Soroban vs classic share sparkline with accessible latest bucket summary", () => {
+    mockUseDashboard.mockReturnValue({
+      data: {
+        sourceTimestamp: "2026-09-29T00:00:00Z",
+        timeseries: {
+          buckets: [
+            { timestamp: "2026-10-01T00:00:00Z", operations: 100, transactions: 40, sorobanOperations: 30, classicOperations: 70 },
+            { timestamp: "2026-10-02T00:00:00Z", operations: 200, transactions: 80, sorobanOperations: 90, classicOperations: 110 },
+          ],
+        },
+        kpis: {
+          totalOps: { kind: "operations", unit: "ops", value: 300 },
+          sorobanShare: { kind: "share", unit: "percent", value: 40 },
+          topCategory: "payments",
+          activeContracts: { kind: "entity_count", unit: "count", value: 3 },
+          activeWallets: { kind: "entity_count", unit: "count", value: 12 },
+          activeDestinationAccounts: { kind: "entity_count", unit: "count", value: 8 },
+        },
+      },
+      isLoading: false,
+    });
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      act(() => {
+        root.render(<KpiCards />);
+      });
+      const summary = getByTestId(container, "soroban-share-sparkline-summary");
+      expect(summary.textContent).toContain("45.0% Soroban");
+      expect(summary.textContent).toContain("55.0% classic");
+      expect(container.querySelector('svg[role="img"] title')?.textContent).toContain("45.0% Soroban");
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+    }
+  });
 });
