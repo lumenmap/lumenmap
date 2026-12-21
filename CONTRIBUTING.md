@@ -313,16 +313,26 @@ This overwrites `data/directory.json`. Commit both the script run and any manual
 
 ## Keyboard shortcuts
 
-Dashboard shortcuts are defined once in [`lib/shortcuts.ts`](lib/shortcuts.ts)
-and listed in the README's [Keyboard shortcuts](README.md#keyboard-shortcuts)
-table. When you add or change a shortcut:
+Dashboard shortcuts are defined once in [`lib/shortcuts.ts`](lib/shortcuts.ts).
+Press `?` on the dashboard (or the keyboard icon in the header) to open the
+read-only cheat sheet. The same list is mirrored in the README's
+[Keyboard shortcuts](README.md#keyboard-shortcuts) table and on the
+methodology help page (`/methodology#keyboard-shortcuts`).
+
+Shortcuts cover period cycling (`[` / `]`), search focus (`/`), CSV export
+(`e`), and Escape to leave drill-down or close overlays. They never fire
+while typing in a text field, and they ignore Meta/Ctrl/Alt chords so they
+do not conflict with browser or OS shortcuts. Overlay motion respects
+`prefers-reduced-motion`.
+
+When you add or change a shortcut:
 
 1. Update `SHORTCUT_GROUPS` / `SHORTCUT_KEYS` in `lib/shortcuts.ts` (the `?`
-   overlay renders from them).
+   overlay and the methodology help page render from them).
 2. Update the handler in
    `components/dashboard/KeyboardShortcuts.tsx` (or the owning widget for
    widget-scoped keys).
-3. Update the README table and the tests in
+3. Update the README table, this section, and the tests in
    `components/dashboard/KeyboardShortcuts.test.tsx`.
 
 ---

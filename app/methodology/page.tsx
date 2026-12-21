@@ -13,6 +13,7 @@ import {
 } from "@/lib/protocol-health/constants";
 import { FLOW_METHODOLOGY_ANCHORS } from "@/lib/metrics/flow-methodology-anchors";
 import { CLAIMABLE_VELOCITY_METHODOLOGY_ANCHORS } from "@/lib/metrics/claimable-velocity-methodology-anchors";
+import { SHORTCUT_GROUPS, formatKeyToken } from "@/lib/shortcuts";
 
 const FLOW_SUBSECTIONS = [
   { id: FLOW_METHODOLOGY_ANCHORS.nodes, title: "Nodes" },
@@ -105,6 +106,14 @@ export default function MethodologyPage() {
               className="text-zinc-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stellar rounded-sm"
             >
               Protocol health score
+            </a>
+          </li>
+          <li>
+            <a
+              href="#keyboard-shortcuts"
+              className="text-zinc-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stellar rounded-sm"
+            >
+              Keyboard shortcuts
             </a>
           </li>
           <li>
@@ -555,6 +564,64 @@ export default function MethodologyPage() {
                 price or fiat conversion.
               </li>
             </ul>
+          </div>
+        </section>
+
+        <section
+          id="keyboard-shortcuts"
+          className="scroll-mt-24 space-y-3 rounded-xl border border-white/10 bg-black/20 p-5"
+        >
+          <h2 className="text-xl font-semibold text-white">
+            Keyboard shortcuts
+          </h2>
+          <p className="text-sm leading-relaxed text-zinc-300">
+            Press{" "}
+            <kbd className="rounded-md border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200">
+              ?
+            </kbd>{" "}
+            on the dashboard, or use the keyboard icon in the header, to open a
+            read-only cheat sheet. Shortcuts cover period cycling, search
+            focus, CSV export, and Escape to leave drill-down. They do not
+            fire while typing in a text field and they ignore Meta, Ctrl, and
+            Alt chords so they stay clear of browser and OS bindings. Overlay
+            motion respects reduced-motion preferences. The same list is
+            documented in CONTRIBUTING.
+          </p>
+          <div className="space-y-4">
+            {SHORTCUT_GROUPS.map((group) => (
+              <div key={group.id} className="space-y-2">
+                <h3 className="text-sm font-semibold text-white">
+                  {group.title}
+                </h3>
+                <ul className="space-y-1.5 text-sm text-zinc-300">
+                  {group.shortcuts.map((shortcut) => (
+                    <li
+                      key={`${group.id}-${shortcut.label}`}
+                      className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+                    >
+                      <span>
+                        {shortcut.label}
+                        {shortcut.context ? (
+                          <span className="mt-0.5 block text-xs text-zinc-500">
+                            {shortcut.context}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="flex shrink-0 flex-wrap gap-1">
+                        {shortcut.keys.map((key) => (
+                          <kbd
+                            key={key}
+                            className="rounded-md border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200"
+                          >
+                            {formatKeyToken(key)}
+                          </kbd>
+                        ))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         </section>
       </div>

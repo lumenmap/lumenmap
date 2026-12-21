@@ -840,7 +840,9 @@ metric; a category counts operations and never identifies a pool or a balance. T
 
 Press `?` on the dashboard (or the keyboard icon in the header) to open the
 shortcuts dialog. The dialog is rendered from `lib/shortcuts.ts`; the table
-below mirrors it — update both together.
+below, [CONTRIBUTING](CONTRIBUTING.md#keyboard-shortcuts), and the
+methodology help page (`/methodology#keyboard-shortcuts`) mirror it — update
+them together.
 
 | Shortcut | Action |
 | --- | --- |
@@ -851,6 +853,7 @@ below mirrors it — update both together.
 | `[` | Previous period |
 | `]` | Next period |
 | `↑` `↓` `←` `→` | Change period (while the period selector is focused) |
+| `e` | Export the current view as CSV |
 | `Tab` | Move between treemap tiles |
 | `Enter` / `Space` | Open details for, or drill into, the focused tile |
 | `↑` `↓` `←` `→` | Switch treemap view (while the view selector is focused) |
@@ -858,8 +861,9 @@ below mirrors it — update both together.
 | `?` | Show or hide the shortcuts dialog |
 | `Esc` | Close the shortcuts dialog |
 
-Shortcuts never fire while typing in a text field, so `?` and `/` can be
-typed into search and other inputs normally.
+Shortcuts never fire while typing in a text field, so `?`, `/`, and `e` can
+be typed into search and other inputs normally. Meta, Ctrl, and Alt chords
+are ignored so dashboard shortcuts do not override browser or OS bindings.
 
 ## Contributing
 
