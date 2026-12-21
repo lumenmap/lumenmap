@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidPeriod } from "@/lib/periods";
 
 export const finiteNumberSchema = z.number().finite();
 
@@ -12,6 +13,7 @@ export const decimalStringSchema = z
 export const isoTimestampSchema = z.string().datetime({ offset: true });
 
 export const periodSchema = z.enum(["1d", "7d", "30d", "month"]);
+const activityPeriodSchema = z.string().refine(isValidPeriod, "Invalid activity period");
 
 export const dataSourceSchema = z.enum(["hubble", "fixture"]);
 
@@ -422,7 +424,7 @@ const liquidityFlowSummarySchema = z.object({
 });
 
 export const activityResponseSchema = z.object({
-  period: periodSchema,
+  period: activityPeriodSchema,
   start: isoTimestampSchema,
   end: isoTimestampSchema,
   source: dataSourceSchema,

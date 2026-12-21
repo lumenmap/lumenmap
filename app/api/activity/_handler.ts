@@ -2,6 +2,13 @@ import { NextResponse } from "next/server";
 import { metrics } from "@/lib/telemetry/metrics";
 import { getActivityData, CredentialsMissingError, UpstreamQueryFailedError } from "@/lib/hubble/activity";
 import { BigQueryLimitExceededError } from "@/lib/hubble/errors";
+import { hasBigQueryCredentials } from "@/lib/hubble/client";
+import {
+  estimateActivityBytes,
+  formatEstimateBytes,
+  getActivityEstimateSoftLimit,
+  requiresActivityEstimate,
+} from "@/lib/hubble/activity-estimate";
 import { buildClassicDefiBreakdowns } from "@/lib/defi/classic-defi";
 import { buildAccountLifecycle } from "@/lib/metrics/account-lifecycle";
 import { resolveDataSource } from "@/lib/data-source";
@@ -254,7 +261,22 @@ export async function handleActivityRequest(
     );
   }
 
+  if (searchParams.get("estimateOnly") === "true") {
+    try {
+      const gate = await activityEstimateGate(parsed.period, window, dataSourceMode, searchParams);
+      return gate ?? new NextResponse(null, { status: 204, headers: NO_STORE_HEADERS });
+    } catch {
+      return NextResponse.json(
+        { code: "ESTIMATE_UNAVAILABLE", message: "Unable to estimate this range. Please try again later." },
+        { status: 503, headers: NO_STORE_HEADERS },
+      );
+    }
+  }
+
   if (fetchActivityData === getActivityData && dataSourceMode === "fixture") {
+    // The same gate applies to fixture mode, using deterministic estimates.
+    const gate = await activityEstimateGate(parsed.period, window, dataSourceMode, searchParams);
+    if (gate) return gate;
     const data = getFixtureActivityData(parsed.period, network, window);
     const validated = validateActivityResponse({
       ...toVisualizationResponse(data),
@@ -276,6 +298,10 @@ export async function handleActivityRequest(
   }
 
   try {
+    if (fetchActivityData === getActivityData) {
+      const gate = await activityEstimateGate(parsed.period, window, dataSourceMode, searchParams);
+      if (gate) return gate;
+    }
     const data = await fetchActivityData(
       parsed.period,
       correlationId,
@@ -396,6 +422,31 @@ export async function handleActivityRequest(
   }
 }
 
+async function activityEstimateGate(
+  period: Period,
+  window: ActivityWindow,
+  mode: "live" | "fixture",
+  searchParams: URLSearchParams,
+): Promise<NextResponse | null> {
+  if (!requiresActivityEstimate(period)) return null;
+  if (mode === "live" && !hasBigQueryCredentials()) {
+    throw new CredentialsMissingError("BigQuery credentials are required.");
+  }
+  const anchor = window === "prev" ? previousPeriodAnchor(period) : undefined;
+  const estimateBytes = await estimateActivityBytes(period, mode, anchor);
+  const limitBytes = getActivityEstimateSoftLimit();
+  if (
+    estimateBytes <= limitBytes ||
+    (searchParams.get("confirmEstimate") === "true" && searchParams.get("estimateOnly") !== "true")
+  ) return null;
+  return NextResponse.json({
+    code: "ACTIVITY_ESTIMATE_CONFIRMATION_REQUIRED",
+    message: `Estimated BigQuery scan: ${formatEstimateBytes(estimateBytes)}; soft limit: ${formatEstimateBytes(limitBytes)}. Continue with this range?`,
+    estimateBytes,
+    limitBytes,
+  }, { status: 409, headers: NO_STORE_HEADERS });
+}
+
 export async function handleRawActivityRequest(
   request: Request,
   fetchActivityData: ActivityFetcher = getActivityData,
@@ -414,6 +465,10 @@ export async function handleRawActivityRequest(
   }
 
   try {
+    if (fetchActivityData === getActivityData) {
+      const gate = await activityEstimateGate(parsed.period, "current", "live", searchParams);
+      if (gate) return gate;
+    }
     const data = await fetchActivityData(parsed.period);
     return NextResponse.json(toRawResearchResponse(data), {
       headers: activityCacheHeaders({ isPeriodComplete: data.isPeriodComplete }),

@@ -4,7 +4,7 @@ import {
   buildProtocolSummary,
 } from "@/lib/entities/build-treemap";
 import {
-  FIXTURE_PERIOD_MULTIPLIERS,
+  getFixtureMultiplier,
   getFixturePreviousRawActivity,
   getFixtureRawActivity,
 } from "@/lib/fixtures/raw-data";
@@ -44,6 +44,7 @@ export function getFixtureActivityData(
   const range = previous
     ? resolvePeriod(period, previousPeriodAnchor(period))
     : resolvePeriod(period);
+  const multiplier = getFixtureMultiplier(period);
 
   return {
     period,
@@ -79,8 +80,8 @@ export function getFixtureActivityData(
     liquidityFlow: buildLiquidityFlowSummary(
       raw.categories,
       {
-        xlmAmount: String(21_400 * FIXTURE_PERIOD_MULTIPLIERS[period]),
-        usdcAmount: String(62_000 * FIXTURE_PERIOD_MULTIPLIERS[period]),
+        xlmAmount: String(21_400 * multiplier),
+        usdcAmount: String(62_000 * multiplier),
       },
       {
         assets: [
@@ -90,7 +91,7 @@ export function getFixtureActivityData(
         ].map((asset) => ({
           ...asset,
           routeAppearances:
-            asset.routeAppearances * FIXTURE_PERIOD_MULTIPLIERS[period],
+            asset.routeAppearances * multiplier,
         })),
         available: true,
       },
