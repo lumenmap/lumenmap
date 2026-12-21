@@ -32,7 +32,7 @@ Single-page dashboard. Data comes from [Hubble](https://developers.stellar.org/d
 - Two views: **Operation Types** and **Accounts & Contracts**
 - Five treemap metrics: operation count, transaction count, XLM payment volume, verified Circle USDC volume, and adapter-backed Protocol TVL
 - Period filters: 1 day, 7 days, 30 days, calendar month, plus side-by-side period comparison
-- Shareable URL state: period, metric, view, drill-down path, network, and comparison period
+- Shareable URL state: period, metric, view, drill-down path, network, and comparison period. Invalid or mixed `network` values fall back to mainnet.
 - KPI cards: total operations, Soroban share, top category, active contracts, active wallets, and active destinations (sparklines on operations and Soroban share)
 - Operations-vs-transactions time-series chart (UTC buckets, partial-bucket flags), stacked category-share area chart (absolute and % modes, UTC buckets), and daily / hour-of-week activity heatmaps
 - Network fee pressure sparklines for classic p95 charged fees and Soroban average non-refundable resource fees, with operation counts on the same period (when Hubble fee columns are available)
@@ -113,6 +113,11 @@ Dataset: `crypto-stellar.crypto_stellar_dbt` (mainnet default)
 The dashboard header selects `mainnet` (default) or `testnet`. Selection is
 mirrored in the URL as `?network=testnet` and in activity API metadata as
 `metricProvenance.*.coverage.network` (`stellar_mainnet` | `stellar_testnet`).
+Invalid `network` values fall back to mainnet with a toast. Conflicting
+repeats such as `?network=mainnet&network=testnet` are refused so one view
+never mixes networks. Non-mainnet sessions show a persistent banner with
+text and an icon. Fixture testnet views also label the payload as a
+**Fixture testnet pack**. Full rules: [`docs/network-param.md`](docs/network-param.md).
 
 Dataset env overrides (never commit secrets):
 

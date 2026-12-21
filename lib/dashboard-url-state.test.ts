@@ -212,6 +212,45 @@ describe("dashboard URL state", () => {
     assert.equal(parseDashboardUrlSearch(search).treemapDiff, true);
   });
 
+  it("parses a valid network param", () => {
+    assert.equal(parseDashboardUrlSearch("?network=testnet").network, "testnet");
+    assert.equal(parseDashboardUrlSearch("?network=mainnet").network, "mainnet");
+    assert.equal(parseDashboardUrlSearch("?period=7d").network, undefined);
+  });
+
+  it("falls back to mainnet and records a notice for invalid network params", () => {
+    const parsed = parseDashboardUrlSearch("?network=futurenet");
+    assert.equal(parsed.network, "mainnet");
+    assert.match(parsed.networkNotice ?? "", /mainnet/i);
+  });
+
+  it("refuses mixed network params and falls back to mainnet", () => {
+    const parsed = parseDashboardUrlSearch("?network=testnet&network=mainnet");
+    assert.equal(parsed.network, "mainnet");
+    assert.match(parsed.networkNotice ?? "", /mixed/i);
+  });
+
+  it("writes testnet into the query string and omits mainnet", () => {
+    const testnet = writeDashboardUrlSearch({
+      period: "1d",
+      metric: "ops",
+      view: "events",
+      path: [],
+      network: "testnet",
+    });
+    assert.match(testnet, /network=testnet/);
+
+    const mainnet = writeDashboardUrlSearch({
+      period: "1d",
+      metric: "ops",
+      view: "events",
+      path: [],
+      network: "mainnet",
+      currentSearch: "?network=testnet",
+    });
+    assert.doesNotMatch(mainnet, /network=/);
+  });
+
   it("clears the treemap diff flag when toggled off", () => {
     const search = writeDashboardUrlSearch({
       period: "7d",
