@@ -228,3 +228,35 @@ textarea {
     overflow: visible;
   }
 }
+
+@media print {
+  @page { margin: 15mm; }
+  *, *::before, *::after {
+    color: #111 !important;
+    background: white !important;
+    border-color: #bbb !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    animation: none !important;
+  }
+  nav, body > header, aside, footer, [role="navigation"], button, .sticky, .fixed {
+    display: none !important;
+  }
+  html, body, main, main div, section, article {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    max-width: 100% !important;
+  }
+  main .grid { display: block; }
+  details::details-content { content-visibility: visible !important; display: block !important; }
+  details > * { display: block !important; }
+  h1, h2, h3, summary { break-after: avoid; }
+  section, article, figure, tr, [data-slot="card"] { break-inside: avoid; }
+  a[href^="#"]::after, a[href*="/methodology"]::after {
+    content: " (" attr(href) ")";
+    overflow-wrap: anywhere;
+    font-size: 9pt;
+  }
+  svg text { fill: black !important; }
+}
