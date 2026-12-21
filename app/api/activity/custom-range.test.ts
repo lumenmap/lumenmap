@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { handleActivityRequest } from "./_handler";
-import type { ActivityDataset } from "@/lib/types";
+import type { ActivityDataset, Period } from "@/lib/types";
 import { buildActivityMetricProvenance } from "@/lib/metrics/provenance";
 
-function mockActivityDataset(period: string): ActivityDataset {
+function mockActivityDataset(period: Period): ActivityDataset {
   return {
-    period: period as any,
+    period,
     start: "2024-01-01T00:00:00.000Z",
     end: "2024-01-07T23:59:59.999Z",
     source: "hubble",
@@ -120,6 +120,38 @@ function mockActivityDataset(period: string): ActivityDataset {
 }
 
 describe("Custom date range validation (issue #444)", () => {
+  test("fixture long range requires confirmation before loading activity", async () => {
+    const oldSource = process.env.LUMENMAP_DATA_SOURCE;
+    const oldLimit = process.env.BIGQUERY_CUSTOM_RANGE_SOFT_LIMIT_BYTES;
+    process.env.LUMENMAP_DATA_SOURCE = "fixture";
+    process.env.BIGQUERY_CUSTOM_RANGE_SOFT_LIMIT_BYTES = "1073741824";
+    try {
+      const url = "http://localhost/api/v1/activity?period=custom:2026-01-01:2026-01-30";
+      const warning = await handleActivityRequest(new Request(url));
+      assert.equal(warning.status, 409);
+      const body = await warning.json();
+      assert.equal(body.code, "ACTIVITY_ESTIMATE_CONFIRMATION_REQUIRED");
+      assert.match(body.message, /Estimated BigQuery scan: 2\.93 GiB; soft limit: 1\.00 GiB/);
+      assert.equal(body.estimateBytes, 30 * 100 * 1024 ** 2);
+
+      const preflight = await handleActivityRequest(new Request(`${url}&estimateOnly=true`));
+      assert.equal(preflight.status, 409);
+      assert.equal((await preflight.json()).estimateBytes, body.estimateBytes);
+      const belowLimit = await handleActivityRequest(new Request(
+        "http://localhost/api/v1/activity?period=custom:2026-01-01:2026-01-08&estimateOnly=true",
+      ));
+      assert.equal(belowLimit.status, 204);
+
+      const confirmed = await handleActivityRequest(new Request(`${url}&confirmEstimate=true`));
+      assert.equal(confirmed.status, 200);
+      assert.equal((await confirmed.json()).fixture, true);
+    } finally {
+      if (oldSource === undefined) delete process.env.LUMENMAP_DATA_SOURCE;
+      else process.env.LUMENMAP_DATA_SOURCE = oldSource;
+      if (oldLimit === undefined) delete process.env.BIGQUERY_CUSTOM_RANGE_SOFT_LIMIT_BYTES;
+      else process.env.BIGQUERY_CUSTOM_RANGE_SOFT_LIMIT_BYTES = oldLimit;
+    }
+  });
   test("accepts valid custom date range", async () => {
     // Enable fixture mode for this test
     const previousSource = process.env.LUMENMAP_DATA_SOURCE;
@@ -220,7 +252,7 @@ describe("Custom date range validation (issue #444)", () => {
     
     try {
       const response = await handleActivityRequest(
-        new Request("http://localhost/api/v1/activity?period=custom:2024-01-01:2024-03-31"),
+        new Request("http://localhost/api/v1/activity?period=custom:2024-01-01:2024-03-30"),
         async (period) => mockActivityDataset(period),
       );
 

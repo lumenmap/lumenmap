@@ -1,5 +1,5 @@
 import type { Period, TimeseriesRawRow } from "@/lib/types";
-import { FIXTURE_PERIOD_MULTIPLIERS } from "@/lib/fixtures/raw-data";
+import { getFixtureMultiplier } from "@/lib/fixtures/raw-data";
 
 /** Base hourly pattern for a single UTC day (operations / transactions). */
 const BASE_HOURLY_PATTERN: { hour: number; tx_count: number; op_count: number }[] =
@@ -81,7 +81,7 @@ export function getFixtureTimeseriesRawRows(
   start: Date,
   end: Date,
 ): TimeseriesRawRow[] {
-  const multiplier = FIXTURE_PERIOD_MULTIPLIERS[period];
+  const multiplier = getFixtureMultiplier(period);
 
   if (period === "1d") {
     return buildHourlyRawRows(start, multiplier);

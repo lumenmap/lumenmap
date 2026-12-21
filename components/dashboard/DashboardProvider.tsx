@@ -19,6 +19,7 @@ import {
 } from "@/lib/dashboard-url-state";
 import { findTreemapPath, type SearchResult } from "@/lib/search";
 import { materializeSnapshot } from "@/lib/snapshots/materialize";
+import { resolvePeriod } from "@/lib/periods";
 import type { ResearchSnapshot } from "@/lib/snapshots/types";
 import type {
   ActivityVisualizationResponse,
@@ -89,16 +90,59 @@ interface DashboardContextValue {
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);
+const confirmedEstimates = new Set<string>();
+
+function needsEstimate(period: Period): boolean {
+  const { start, end } = resolvePeriod(period);
+  return Math.ceil((end.getTime() - start.getTime() + 1) / 86_400_000) > 7;
+}
+
+async function confirmPeriodEstimate(
+  period: Period,
+  network: import("@/lib/network").DashboardNetworkId,
+): Promise<boolean> {
+  if (!needsEstimate(period)) return true;
+  const params = new URLSearchParams({ period, estimateOnly: "true" });
+  if (network !== "mainnet") params.set("network", network);
+  const response = await fetch(`/api/v1/activity?${params}`);
+  if (response.status === 204) return true;
+  const body = (await response.json()) as { code?: string; message?: string };
+  if (response.status !== 409 || body.code !== "ACTIVITY_ESTIMATE_CONFIRMATION_REQUIRED") {
+    throw new Error(body.message ?? "Unable to estimate this range.");
+  }
+  if (!window.confirm(body.message ?? "Continue with this range?")) return false;
+  confirmedEstimates.add(`${period}:${network}:current`);
+  return true;
+}
+
+function activityRetry(failureCount: number, error: Error): boolean {
+  return (error as Error & { code?: string }).code !== "ESTIMATE_CANCELLED" && failureCount < 3;
+}
 
 async function fetchActivity(
   period: Period,
   network: import("@/lib/network").DashboardNetworkId,
-  window: ActivityWindow = "current",
+  activityWindow: ActivityWindow = "current",
 ): Promise<ActivityVisualizationResponse> {
   const params = new URLSearchParams({ period });
   if (network !== "mainnet") params.set("network", network);
-  if (window !== "current") params.set("window", window);
-  const response = await fetch(`/api/v1/activity?${params}`);
+  if (activityWindow !== "current") params.set("window", activityWindow);
+  const confirmationKey = `${period}:${network}:${activityWindow}`;
+  if (confirmedEstimates.has(confirmationKey)) params.set("confirmEstimate", "true");
+  let response = await fetch(`/api/v1/activity?${params}`);
+  if (response.status === 409) {
+    const body = (await response.json()) as { code?: string; message?: string };
+    if (body.code === "ACTIVITY_ESTIMATE_CONFIRMATION_REQUIRED") {
+      if (!window.confirm(body.message ?? "Continue with this range?")) {
+        const error = new Error("Query canceled. Choose another time range to continue.") as Error & { code: string };
+        error.code = "ESTIMATE_CANCELLED";
+        throw error;
+      }
+      confirmedEstimates.add(confirmationKey);
+      params.set("confirmEstimate", "true");
+      response = await fetch(`/api/v1/activity?${params}`);
+    }
+  }
   if (!response.ok) {
     const body = (await response.json()) as { code?: string; message?: string };
     const error = new Error(body.message ?? "Failed to load activity data") as Error & {
@@ -214,6 +258,7 @@ export function DashboardProvider({
   const [flowMode, setFlowMode] = useState<"graph" | "table">("graph");
   const [egoAddress, setEgoAddress] = useState<string | null>(null);
   const pendingPathSegments = useRef<string[] | null>(null);
+  const periodRequestId = useRef(0);
   const selectionApplied = useRef(false);
   const [urlReady, setUrlReady] = useState(readOnly);
   const frozen = useMemo(
@@ -239,11 +284,11 @@ export function DashboardProvider({
       pendingPathSegments.current = parsed.pathSegments;
     }
     // Defer state updates so hydration does not cascade synchronously in the effect body.
-    queueMicrotask(() => {
+    const applyUrlState = (periodAllowed: boolean) => {
       if (new URLSearchParams(window.location.search).get("view") === "flow") {
         setVisualizationState("flow");
       }
-      if (parsed.period) setPeriodState(parsed.period);
+      if (parsed.period && periodAllowed) setPeriodState(parsed.period);
       if (parsed.comparePeriod) setComparePeriod(parsed.comparePeriod);
       if (parsed.treemapDiff) setTreemapDiffState(true);
       if (parsed.metric) setMetricState(parsed.metric);
@@ -257,17 +302,40 @@ export function DashboardProvider({
       const query = new URLSearchParams(window.location.search).get("q");
       if (query) setSearchQueryState(query);
       setUrlReady(true);
+    };
+    queueMicrotask(() => {
+      if (parsed.period && needsEstimate(parsed.period)) {
+        void confirmPeriodEstimate(parsed.period, parsed.network ?? "mainnet")
+          .then(applyUrlState)
+          .catch(() => applyUrlState(false));
+      } else {
+        applyUrlState(true);
+      }
     });
   }, [flowViewEnabled, readOnly]);
 
   const handleSetPeriod = useCallback((newPeriod: Period) => {
     if (readOnly) return;
-    setSelectedNode(null);
-    setActiveLevelPath([]);
-    setFocusRequest(null);
-    pendingPathSegments.current = null;
-    setPeriodState(newPeriod);
-  }, [readOnly]);
+    const requestId = ++periodRequestId.current;
+    const apply = () => {
+      setSelectedNode(null);
+      setActiveLevelPath([]);
+      setFocusRequest(null);
+      pendingPathSegments.current = null;
+      setPeriodState(newPeriod);
+    };
+    if (!needsEstimate(newPeriod)) {
+      apply();
+      return;
+    }
+    void confirmPeriodEstimate(newPeriod, network)
+      .then((allowed) => { if (allowed && requestId === periodRequestId.current) apply(); })
+      .catch(() => {
+        if (requestId === periodRequestId.current) {
+          window.alert("Unable to estimate this range. Please try again later.");
+        }
+      });
+  }, [readOnly, network]);
 
   const handleSetTreemapView = useCallback((newView: TreemapViewId) => {
     if (readOnly) return;
@@ -315,13 +383,27 @@ export function DashboardProvider({
   const handleSetNetwork = useCallback(
     (next: import("@/lib/network").DashboardNetworkId) => {
       if (readOnly) return;
-      setSelectedNode(null);
-      setActiveLevelPath([]);
-      setFocusRequest(null);
-      pendingPathSegments.current = null;
-      setNetworkState(next);
+      const requestId = ++periodRequestId.current;
+      const apply = () => {
+        setSelectedNode(null);
+        setActiveLevelPath([]);
+        setFocusRequest(null);
+        pendingPathSegments.current = null;
+        setNetworkState(next);
+      };
+      if (!needsEstimate(period)) {
+        apply();
+        return;
+      }
+      void confirmPeriodEstimate(period, next)
+        .then((allowed) => { if (allowed && requestId === periodRequestId.current) apply(); })
+        .catch(() => {
+          if (requestId === periodRequestId.current) {
+            window.alert("Unable to estimate this range. Please try again later.");
+          }
+        });
     },
-    [readOnly],
+    [readOnly, period],
   );
 
   const query = useQuery({
@@ -329,6 +411,7 @@ export function DashboardProvider({
     queryFn: () => fetchActivity(period, network),
     enabled: urlReady && !readOnly,
     staleTime: 60_000,
+    retry: activityRetry,
   });
 
   const comparisonQuery = useQuery({
@@ -336,6 +419,7 @@ export function DashboardProvider({
     queryFn: () => fetchActivity(comparePeriod as Period, network),
     enabled: urlReady && comparePeriod !== null && !readOnly,
     staleTime: 60_000,
+    retry: activityRetry,
   });
 
   // Previous equal-length window backing the treemap diff overlay (#447).
@@ -349,6 +433,7 @@ export function DashboardProvider({
     queryFn: () => fetchActivity(period, network, "prev"),
     enabled: diffEnabled,
     staleTime: 60_000,
+    retry: activityRetry,
   });
 
   useEffect(() => {

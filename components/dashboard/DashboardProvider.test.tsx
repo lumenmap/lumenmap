@@ -5,6 +5,7 @@ import { fireEvent, getByRole, queryByRole } from "@testing-library/dom";
 import { vi } from "vitest";
 import { DashboardProvider, useDashboard } from "./DashboardProvider";
 import { ViewSwitcher } from "./ViewSwitcher";
+import { PeriodSelector } from "./PeriodSelector";
 
 function Harness() {
   const { chartView, setChartView, flowViewEnabled } = useDashboard();
@@ -107,5 +108,45 @@ describe("DashboardProvider chart view URL state", () => {
 
     expect(queryByRole(container, "tab")).toBeNull();
     expect(viewParam()).toBe("events");
+  });
+});
+
+describe("activity estimate confirmation", () => {
+  it("does not request activity when the user cancels an expensive range", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("period=30d")) {
+        return {
+          ok: false,
+          status: 409,
+          json: async () => ({
+            code: "ACTIVITY_ESTIMATE_CONFIRMATION_REQUIRED",
+            message: "Estimated BigQuery scan: 8.00 GiB; soft limit: 5.00 GiB. Continue?",
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+    const confirmMock = vi.fn(() => false);
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("confirm", confirmMock);
+
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <DashboardProvider><PeriodSelector /></DashboardProvider>
+        </QueryClientProvider>,
+      );
+    });
+    await act(async () => {});
+    await act(async () => {
+      fireEvent.click(getByRole(container, "radio", { name: "30 Days" }));
+    });
+    await act(async () => {});
+
+    expect(confirmMock).toHaveBeenCalledWith(expect.stringContaining("8.00 GiB"));
+    expect(fetchMock.mock.calls.filter(([url]) => url.includes("period=30d"))).toHaveLength(1);
+    expect(fetchMock.mock.calls.some(([url]) => url.includes("period=30d") && !url.includes("estimateOnly=true"))).toBe(false);
+    expect(fetchMock.mock.calls.some(([url]) => url.includes("confirmEstimate=true"))).toBe(false);
+    expect(getByRole(container, "radio", { name: "Today" }).getAttribute("aria-checked")).toBe("true");
   });
 });

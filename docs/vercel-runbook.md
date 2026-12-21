@@ -24,6 +24,7 @@ BigQuery dry runs only and does not print credential material.
 | `BIGQUERY_DAILY_BYTES_BUDGET` | Local, Preview, Production | Integer (bytes) | `53687091200` (50 GB) | Soft daily ceiling for in-process BigQuery bytes billed. Exposed on `/api/health` as used/remaining. |
 | `BIGQUERY_DAILY_BUDGET_SOFT_RATIO` | Local, Preview, Production | Float (0–1] | `0.8` | Health soft-warns when used ÷ budget reaches this ratio. Core activity stays up. |
 | `BIGQUERY_DAILY_BUDGET_HARD_FAIL` | Local, Preview, Production | Boolean | `false` | When `true`, optional non-critical queries soft-fail once the daily budget is exceeded. Required KPIs still run. |
+| `BIGQUERY_CUSTOM_RANGE_SOFT_LIMIT_BYTES` | Local, Preview, Production | Positive integer (bytes) | `5368709120` (5 GiB) | Confirmation threshold for estimated activity scan bytes on ranges longer than seven days. |
 
 ### Explicit Environment Differences
 
@@ -105,6 +106,9 @@ If `GCP_SERVICE_ACCOUNT_KEY` is missing or corrupted:
 
 ### Daily BigQuery burn budget
 `GET /api/health?type=readiness` includes `checks.bytesBilled.dailyBudgetBytes`, `dailyUsedBytes`, `dailyRemainingBytes`, and `dailyBudgetStatus` (`ok` | `soft_warn` | `over`). Soft warnings degrade readiness without taking down core activity. Set `BIGQUERY_DAILY_BUDGET_HARD_FAIL=true` only when operators want optional enrichments to stop once the daily ceiling is crossed. The overview dashboard renders the same numbers as a burn line.
+
+### Long-range activity estimate
+For activity periods longer than seven UTC days, the API dry-runs the activity query batch before executing it. Estimates are cached for 15 minutes per range and rollup setting. The response is HTTP 409 with estimated scan bytes and the configured soft limit when the estimate exceeds `BIGQUERY_CUSTOM_RANGE_SOFT_LIMIT_BYTES`. The dashboard checks before changing the selected period, so canceling leaves existing panels on their current range. For an estimate without activity data, request `/api/v1/activity?period=…&estimateOnly=true` (HTTP 204 under the limit, HTTP 409 over it). A caller can explicitly continue with `confirmEstimate=true`. Dry-run estimates are approximate and do not replace BigQuery's per-query `BIGQUERY_MAX_BYTES_BILLED` cap or the daily burn budget. Fixture mode uses 100 MiB per day as a deterministic estimate and makes no BigQuery calls.
 
 ### Data-Staleness Verification
 Hubble data updates in intraday batches on BigQuery. To verify data freshness:

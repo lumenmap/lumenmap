@@ -37,7 +37,7 @@ export const FIXTURE_PERIOD_MULTIPLIERS: Record<Exclude<Period, `custom:${string
  * Returns the fixture multiplier for a period, including custom ranges.
  * Custom ranges use day count as the multiplier for deterministic scaling.
  */
-function getFixtureMultiplier(period: Period): number {
+export function getFixtureMultiplier(period: Period): number {
   if (period.startsWith("custom:")) {
     // Extract dates from custom:YYYY-MM-DD:YYYY-MM-DD format
     const match = /^custom:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/.exec(period);
