@@ -1,32 +1,54 @@
 "use client";
 
-import {
-  differenceInDays,
-  differenceInHours,
-  differenceInMinutes,
-  format,
-} from "date-fns";
+import { useEffect, useState } from "react";
 import { useDashboard } from "@/components/dashboard/DashboardProvider";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getNowMs } from "@/lib/clock";
+import {
+  formatAbsoluteUtc,
+  formatRelativeTime,
+  RELATIVE_TIME_UPDATE_MS,
+} from "@/lib/relative-time";
 
-function formatLag(dataThrough: string): string {
-  const now = Date.now();
-  const through = new Date(dataThrough).getTime();
-  const mins = differenceInMinutes(now, through);
+/**
+ * Client clock that stays `null` on the server and during the first paint,
+ * then ticks on a bounded interval. Skipping `Date.now()` until mount keeps
+ * SSR HTML identical to the hydrating client tree.
+ */
+function useHydratedNowMs(intervalMs: number): number | null {
+  const [nowMs, setNowMs] = useState<number | null>(null);
 
-  if (mins < 1) return "<1m behind";
-  if (mins < 60) return `${mins}m behind`;
+  useEffect(() => {
+    const tick = () => setNowMs(getNowMs());
+    tick();
+    const id = window.setInterval(tick, intervalMs);
+    return () => window.clearInterval(id);
+  }, [intervalMs]);
 
-  const hours = differenceInHours(now, through);
-  if (hours < 24) {
-    const remainMins = mins % 60;
-    return remainMins > 0
-      ? `${hours}h ${remainMins}m behind`
-      : `${hours}h behind`;
-  }
+  return nowMs;
+}
 
-  const days = differenceInDays(now, through);
-  return `${days}d behind`;
+function FreshnessTime({ iso }: { iso: string }) {
+  const nowMs = useHydratedNowMs(RELATIVE_TIME_UPDATE_MS);
+  const absolute = formatAbsoluteUtc(iso);
+  const relative = nowMs == null ? null : formatRelativeTime(iso, nowMs);
+  const visible = relative ?? absolute;
+  const tooltip = absolute ? `Data through ${absolute}` : undefined;
+  const accessible = [relative, absolute].filter(Boolean).join(", ");
+
+  if (!visible) return null;
+
+  return (
+    <time
+      dateTime={iso}
+      title={tooltip}
+      data-testid="freshness-relative-time"
+      className="inline-flex min-w-[4.75rem] shrink-0 items-baseline tabular-nums whitespace-nowrap text-zinc-300"
+    >
+      <span aria-hidden="true">{visible}</span>
+      <span className="sr-only">{accessible}</span>
+    </time>
+  );
 }
 
 export function FreshnessIndicator() {
@@ -43,7 +65,7 @@ export function FreshnessIndicator() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-1" aria-busy="true">
+      <div className="flex min-w-0 max-w-full flex-col gap-1" aria-busy="true">
         <Skeleton className="h-4 w-64 max-w-full" />
       </div>
     );
@@ -51,12 +73,14 @@ export function FreshnessIndicator() {
 
   if (isError || !data) {
     return (
-      <p className="text-xs text-zinc-500">
-        Data source:{" "}
-        <span className="text-zinc-300">Hubble BigQuery</span>
+      <p className="flex min-w-0 max-w-full items-baseline gap-1 text-xs text-zinc-500">
+        <span className="min-w-0 truncate">
+          Data source:{" "}
+          <span className="text-zinc-300">Hubble BigQuery</span>
+        </span>
         {cachedChip ? <> · {cachedChip}</> : null}
         {" · "}
-        <span className="text-amber-500">Data freshness unavailable</span>
+        <span className="shrink-0 text-amber-500">Data freshness unavailable</span>
       </p>
     );
   }
@@ -65,54 +89,49 @@ export function FreshnessIndicator() {
   const sourceTime = data.sourceTimestamp
     ? new Date(data.sourceTimestamp)
     : null;
+  const hasSourceTime =
+    sourceTime != null && !Number.isNaN(sourceTime.getTime());
   const periodEnd = new Date(data.end);
-  const isBehind = sourceTime && periodEnd > sourceTime;
-  const lag =
-    sourceTime && !Number.isNaN(sourceTime.getTime())
-      ? formatLag(data.sourceTimestamp)
-      : null;
+  const isBehind = hasSourceTime && periodEnd > sourceTime;
 
   if (isFixture) {
     return (
-      <div className="flex flex-col gap-1">
-        <p className="text-xs text-amber-400/90">
-          Data source:{" "}
-          <span className="text-amber-300">Local fixture data</span>{cachedChip ? <> · {cachedChip}</> : null}
-          {" · Deterministic data for local development and tests — not Hubble / mainnet"}
+      <div className="flex min-w-0 max-w-full flex-col gap-1">
+        <p className="flex min-w-0 items-baseline gap-1 text-xs text-amber-400/90">
+          <span className="min-w-0 truncate">
+            Data source:{" "}
+            <span className="text-amber-300">Local fixture data</span>
+            {cachedChip ? <> · {cachedChip}</> : null}
+            {" · Deterministic data for local development and tests — not Hubble / mainnet"}
+          </span>
+          {hasSourceTime ? (
+            <>
+              {" · "}
+              <FreshnessTime iso={data.sourceTimestamp} />
+            </>
+          ) : null}
         </p>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-1">
-      <p
-        className="text-xs text-zinc-500"
-        title={
-          sourceTime
-            ? `Data through ${data.sourceTimestamp}`
-            : "Data freshness unavailable"
-        }
-      >
-        Data source:{" "}
-        <span className="text-zinc-300">Hubble BigQuery</span>
-        {sourceTime ? (
+    <div className="flex min-w-0 max-w-full flex-col gap-1">
+      <p className="flex min-w-0 items-baseline gap-1 text-xs text-zinc-500">
+        <span className="min-w-0 truncate">
+          Data source:{" "}
+          <span className="text-zinc-300">Hubble BigQuery</span>
+          {cachedChip ? <> · {cachedChip}</> : null}
+        </span>
+        {hasSourceTime ? (
           <>
-            {" · Data through "}
-            <span className="text-zinc-300">
-              {format(sourceTime, "yyyy-MM-dd HH:mm")} UTC
-            </span>
-            {lag ? (
-              <>
-                {" · "}
-                <span className="text-zinc-400">{lag}</span>
-              </>
-            ) : null}
+            {" · "}
+            <FreshnessTime iso={data.sourceTimestamp} />
           </>
         ) : (
           <>
             {" · "}
-            <span className="text-amber-500">Data freshness unavailable</span>
+            <span className="shrink-0 text-amber-500">Data freshness unavailable</span>
           </>
         )}
       </p>
