@@ -99,4 +99,5 @@ Notes / links:
 - [ ] UI evidence completed or marked N/A
 - [ ] Data & methodology impact completed or marked N/A
 - [ ] API partial-failure behavior completed or marked N/A
+- [ ] OpenAPI error / partial-failure examples updated when public envelopes change, or marked N/A
 - [ ] No secrets (`.env.local`, service account keys, etc.) are included
