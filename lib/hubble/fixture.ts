@@ -126,6 +126,7 @@ export function buildFixtureDataset(period: Period = "1d"): ActivityDataset {
         },
         amount: "125000.5",
         opCount: 42000,
+        issuerFlags: { authRequired: true, clawbackEnabled: true },
       },
       {
         asset: {
@@ -135,6 +136,7 @@ export function buildFixtureDataset(period: Period = "1d"): ActivityDataset {
         },
         amount: "9200",
         opCount: 3100,
+        issuerFlags: { authRequired: true, clawbackEnabled: false },
       },
     ],
     usdcCategories: [

@@ -26,6 +26,15 @@ test("renders the eight-asset fixture and can sort by code", () => {
   expect(container.textContent).toContain("XLM");
   expect(container.textContent).toContain("yXLM");
   expect(container.textContent).toContain("1 row omitted");
+  expect(container.querySelectorAll("summary")).toHaveLength(4);
+  expect(container.textContent).toContain("Auth required");
+  expect(container.textContent).toContain("Clawback");
+  const firstBadge = container.querySelector("summary");
+  expect(firstBadge?.getAttribute("title")).toContain("issuer must approve");
+  expect(firstBadge?.parentElement?.querySelector("a")?.getAttribute("href")).toBe("/methodology#asset-issuer-flags");
+  expect(container.querySelector(".overflow-x-auto table")?.className).toContain("min-w-[36rem]");
+  const aqua = Array.from(container.querySelectorAll("tbody tr")).find((row) => row.textContent?.includes("AQUA"));
+  expect(aqua?.querySelector("summary")).toBeNull();
   const code = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Code");
   act(() => {
     code?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
