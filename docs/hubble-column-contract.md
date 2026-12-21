@@ -27,6 +27,8 @@ registered in `queryRegistry` are listed below.
 | `crypto-stellar.crypto_stellar_dbt.enriched_history_operations_soroban` | Soroban / smart-contract invocations | `closed_at` |
 | `crypto-stellar.crypto_stellar_dbt.hourly_soroban_fee_agg_contract` | Hourly per-contract fee aggregate | `hour_agg` (**not** `closed_at`) |
 | `crypto-stellar.crypto_stellar.history_transactions` | Optional classic fee pressure | `closed_at` (partitioned by `batch_run_date`) |
+| `crypto-stellar.crypto_stellar.soroban_contract_data` | Optional contract instance / WASM hash | `closed_at` |
+| `crypto-stellar.crypto_stellar.soroban_contract_code` | Optional WASM build metadata | `closed_at` |
 | `crypto-stellar.crypto_stellar_dbt.accounts_current` | Account metadata snapshot | none (current state) |
 
 ---
@@ -66,6 +68,37 @@ registered in `queryRegistry` are listed below.
 | `total_fee_charged` | INTEGER | `sorobanFeeSummaryQuery`, `sorobanFeeContractQuery` | Optional. Sum of `fee_charged` in stroops. If the column is absent the fee panel soft-fails; `contractQuery` does not read it. |
 | `total_non_refundable_resource_fee` | INTEGER | `sorobanFeeSummaryQuery`, `sorobanFeeContractQuery` | Optional. Stroop charge covering CPU, read bytes, write bytes, and bandwidth. Used as the resource numerator. Absence soft-fails the fee panel only. |
 
+## `soroban_contract_data` (optional)
+
+Bronze ledger-entry history. Not required by activity queries. The on-demand
+contract build lookup reads the latest non-deleted instance row.
+
+| Column | Type used as | Read by | Notes |
+| --- | --- | --- | --- |
+| `contract_id` | STRING | `contractInstanceQuery` | Matched to the selected `C…` id. |
+| `contract_key_type` | STRING | `contractInstanceQuery` | Must be `ScValTypeScvLedgerKeyContractInstance`. |
+| `val_decoded` | JSON | `contractInstanceQuery` | WASM hash lives at `contract_instance.executable.wasm`. |
+| `last_modified_ledger` | INTEGER | `contractInstanceQuery` | Latest observed instance change. |
+| `closed_at` | TIMESTAMP | `contractInstanceQuery` | Close time of that change. |
+| `deleted` | BOOLEAN | `contractInstanceQuery` | Deleted rows are ignored. |
+| `ledger_sequence` | INTEGER | `contractInstanceQuery` | Orders the latest row. |
+
+## `soroban_contract_code` (optional)
+
+Bronze WASM upload history. Absence hides only the build-count fields.
+
+| Column | Type used as | Read by | Notes |
+| --- | --- | --- | --- |
+| `contract_code_hash` | STRING | `contractCodeQuery` | 32-byte hex hash from the instance executable. |
+| `last_modified_ledger` | INTEGER | `contractCodeQuery` | Latest observed code change. |
+| `closed_at` | TIMESTAMP | `contractCodeQuery` | Close time of that change. |
+| `deleted` | BOOLEAN | `contractCodeQuery` | Deleted rows are ignored. |
+| `ledger_sequence` | INTEGER | `contractCodeQuery` | Orders the latest row. |
+| `contract_code_ext_v` | INTEGER | `contractCodeQuery` | Contract-code extension version. |
+| `n_functions` | INTEGER | `contractCodeQuery` | Cost-input function count when present. |
+| `n_exports` | INTEGER | `contractCodeQuery` | Cost-input export count when present. |
+| `n_instructions` | INTEGER | `contractCodeQuery` | Cost-input instruction count when present. |
+
 ## `accounts_current`
 
 | Column | Type used as | Read by | Notes |
@@ -82,6 +115,8 @@ Every entry of `queryRegistry` with the columns it would fail on if removed.
 The on-demand entity first-seen lookup in `lib/entities/first-seen-data.ts` is separate from the activity query registry. It reads `closed_at` and `op_source_account` from `enriched_history_operations` for accounts, or `hour_agg` and `contract_id` from `hourly_soroban_fee_agg_contract` for contracts. Both queries use a bounded time predicate and `maximumBytesBilled`; query failures leave the optional panel field unavailable.
 
 The optional network fee pressure route is also outside the activity query registry. Its classic query reads `closed_at`, `batch_run_date`, `fee_charged`, `operation_count`, and `resource_fee` from bronze `history_transactions`; its Soroban query reads `hour_agg`, `total_non_refundable_resource_fee`, and `txn_count` from the hourly contract aggregate. Each has an independent failure boundary, so schema drift hides only the affected series.
+
+The on-demand contract WASM hash lookup in `lib/entities/contract-build-metadata-data.ts` is also outside the activity query registry. It reads optional bronze `soroban_contract_data` and `soroban_contract_code` columns listed above, then falls back to Horizon `/contracts/{id}` when Hubble yields no hash. Missing tables, null rows, and Horizon 404s leave the DetailPanel fields unavailable.
 
 | Query | Table | Columns | Params |
 | --- | --- | --- | --- |

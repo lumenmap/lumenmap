@@ -1,3 +1,24 @@
+import {
+  activityPartialSoftFailExample,
+  activityValidationErrorExample,
+  credentialsMissingExample,
+  flowInternalErrorExample,
+  healthDegradedExample,
+  healthUnavailableExample,
+  internalErrorExample,
+  invalidAccountExample,
+  invalidDataSourceExample,
+  invalidFlowPeriodExample,
+  invalidGranularityExample,
+  invalidNetworkExample,
+  invalidPeriodExample,
+  limitExceededExample,
+  protocolHealthPartialSoftFailExample,
+  protocolHealthValidationErrorExample,
+  rateLimitExceededExample,
+  upstreamQueryFailedExample,
+} from "./examples";
+
 const rateLimitResponse = {
   description: "Rate limit exceeded. Wait at least Retry-After before retrying; use bounded retries with jitter.",
   headers: {
@@ -17,6 +38,12 @@ const rateLimitResponse = {
   content: {
     "application/json": {
       schema: { $ref: "#/components/schemas/RateLimitError" },
+      examples: {
+        rateLimited: {
+          summary: "Rate limit exceeded",
+          value: rateLimitExceededExample,
+        },
+      },
     },
   },
 } as const;
@@ -67,7 +94,10 @@ export const openApiDocument = {
                     summary: "Fixture-mode shape",
                     value: {
                       period: "1d",
+                      start: "2026-07-28T00:00:00.000Z",
+                      end: "2026-07-28T23:59:59.999Z",
                       source: "fixture",
+                      sourceTimestamp: "2026-07-29T00:00:00.000Z",
                       fixture: true,
                       isPeriodComplete: true,
                       kpis: {
@@ -98,6 +128,11 @@ export const openApiDocument = {
                       metricProvenance: {},
                     },
                   },
+                  partialSoftFail: {
+                    summary:
+                      "Optional queries soft-failed; required KPIs still present",
+                    value: activityPartialSoftFailExample,
+                  },
                 },
               },
             },
@@ -107,15 +142,67 @@ export const openApiDocument = {
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/ApiError" },
+                examples: {
+                  invalidPeriod: {
+                    summary: "Unsupported period",
+                    value: invalidPeriodExample,
+                  },
+                  invalidNetwork: {
+                    summary: "Unsupported network",
+                    value: invalidNetworkExample,
+                  },
+                  invalidDataSource: {
+                    summary: "Unsupported data source",
+                    value: invalidDataSourceExample,
+                  },
+                  limitExceeded: {
+                    summary: "Query scan budget exceeded",
+                    value: limitExceededExample,
+                  },
+                },
               },
             },
           },
           "429": rateLimitResponse,
           "500": {
-            description: "Upstream or validation failure",
+            description:
+              "Unexpected failure or activity response validation failure. Validation errors use the public `{ error }` helper body.",
+            content: {
+              "application/json": {
+                schema: {
+                  oneOf: [
+                    { $ref: "#/components/schemas/ApiError" },
+                    { $ref: "#/components/schemas/PublicActivityValidationError" },
+                  ],
+                },
+                examples: {
+                  internalError: {
+                    summary: "Unexpected error",
+                    value: internalErrorExample,
+                  },
+                  validationError: {
+                    summary: "Public validation helper body",
+                    value: activityValidationErrorExample,
+                  },
+                },
+              },
+            },
+          },
+          "503": {
+            description: "Credentials missing or upstream query failure",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/ApiError" },
+                examples: {
+                  credentialsMissing: {
+                    summary: "BigQuery credentials are not configured",
+                    value: credentialsMissingExample,
+                  },
+                  upstreamQueryFailed: {
+                    summary: "Upstream query failed",
+                    value: upstreamQueryFailedExample,
+                  },
+                },
               },
             },
           },
@@ -133,9 +220,43 @@ export const openApiDocument = {
         ],
         responses: {
           "200": { description: "Flow graph", content: { "application/json": { schema: { $ref: "#/components/schemas/FlowResponse" } } } },
-          "400": { description: "Invalid parameter", content: { "application/json": { schema: { $ref: "#/components/schemas/ApiError" } } } },
+          "400": {
+            description: "Invalid parameter",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ApiError" },
+                examples: {
+                  invalidPeriod: {
+                    summary: "Unsupported flow period",
+                    value: invalidFlowPeriodExample,
+                  },
+                  invalidNetwork: {
+                    summary: "Unsupported network",
+                    value: { code: "INVALID_NETWORK", message: "Unsupported network." },
+                  },
+                  invalidAccount: {
+                    summary: "Invalid account address",
+                    value: invalidAccountExample,
+                  },
+                },
+              },
+            },
+          },
           "429": rateLimitResponse,
-          "500": { description: "Flow provider failure", content: { "application/json": { schema: { $ref: "#/components/schemas/ApiError" } } } },
+          "500": {
+            description: "Flow provider failure",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ApiError" },
+                examples: {
+                  internalError: {
+                    summary: "Flow provider failure",
+                    value: flowInternalErrorExample,
+                  },
+                },
+              },
+            },
+          },
         },
       },
     },
@@ -169,10 +290,41 @@ export const openApiDocument = {
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/ApiError" },
+                examples: {
+                  invalidPeriod: {
+                    summary: "Unsupported period",
+                    value: invalidPeriodExample,
+                  },
+                  invalidGranularity: {
+                    summary: "Unsupported granularity",
+                    value: invalidGranularityExample,
+                  },
+                  limitExceeded: {
+                    summary: "Query scan budget exceeded",
+                    value: {
+                      code: "LIMIT_EXCEEDED",
+                      message: "Query exceeded limit for bytes billed",
+                    },
+                  },
+                },
               },
             },
           },
           "429": rateLimitResponse,
+          "500": {
+            description: "Unexpected timeseries failure",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ApiError" },
+                examples: {
+                  internalError: {
+                    summary: "Unexpected error",
+                    value: internalErrorExample,
+                  },
+                },
+              },
+            },
+          },
         },
       },
     },
@@ -202,20 +354,64 @@ export const openApiDocument = {
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/ProtocolHealthResponse" },
+                examples: {
+                  partialSoftFail: {
+                    summary: "TVL unavailable and dropped from the weighted score",
+                    value: protocolHealthPartialSoftFailExample,
+                  },
+                },
               },
             },
           },
           "400": {
             description: "Invalid period, network, or data source",
             content: {
-              "application/json": { schema: { $ref: "#/components/schemas/ApiError" } },
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ApiError" },
+                examples: {
+                  invalidNetwork: {
+                    summary: "Unsupported network",
+                    value: invalidNetworkExample,
+                  },
+                  invalidDataSource: {
+                    summary: "Unsupported data source",
+                    value: invalidDataSourceExample,
+                  },
+                },
+              },
             },
           },
           "429": rateLimitResponse,
           "500": {
             description: "Upstream or validation failure",
             content: {
-              "application/json": { schema: { $ref: "#/components/schemas/ApiError" } },
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ApiError" },
+                examples: {
+                  internalError: {
+                    summary: "Unexpected error",
+                    value: internalErrorExample,
+                  },
+                  validationError: {
+                    summary: "Public protocol-health validation helper body",
+                    value: protocolHealthValidationErrorExample,
+                  },
+                },
+              },
+            },
+          },
+          "503": {
+            description: "Credentials missing",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/ApiError" },
+                examples: {
+                  credentialsMissing: {
+                    summary: "BigQuery credentials are not configured",
+                    value: credentialsMissingExample,
+                  },
+                },
+              },
             },
           },
         },
@@ -243,6 +439,12 @@ export const openApiDocument = {
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/HealthResponse" },
+                examples: {
+                  degraded: {
+                    summary: "Partial upstream failure; probe still returns 200",
+                    value: healthDegradedExample,
+                  },
+                },
               },
             },
           },
@@ -252,6 +454,12 @@ export const openApiDocument = {
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/HealthResponse" },
+                examples: {
+                  unavailable: {
+                    summary: "Critical dependency failure",
+                    value: healthUnavailableExample,
+                  },
+                },
               },
             },
           },
@@ -357,8 +565,20 @@ export const openApiDocument = {
         properties: {
           code: { type: "string" },
           message: { type: "string" },
+          supported: {
+            type: "array",
+            items: { type: "string" },
+            description: "Present on some 400 validation errors.",
+          },
         },
         additionalProperties: true,
+      },
+      PublicActivityValidationError: {
+        type: "object",
+        required: ["error"],
+        properties: {
+          error: { type: "string" },
+        },
       },
       RateLimitError: {
         type: "object",
@@ -479,8 +699,9 @@ export const openApiDocument = {
         properties: {
           status: {
             type: "string",
-            enum: ["ok", "degraded", "unavailable"],
+            enum: ["healthy", "degraded", "unavailable"],
           },
+          timestamp: { type: "string", format: "date-time" },
           checks: { type: "object", additionalProperties: true },
         },
         additionalProperties: true,

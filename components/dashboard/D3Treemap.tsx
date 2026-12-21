@@ -1,11 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { hierarchy, treemap, treemapSquarify } from "d3-hierarchy";
 import type { HierarchyNode } from "d3-hierarchy";
 import { ChevronRight } from "lucide-react";
 import { CATEGORY_COLORS } from "@/lib/constants";
 import { PATTERN_DEFS, PATTERN_OPACITY, getCategoryPatternId } from "@/lib/treemap-patterns";
+import {
+  breadcrumbTrail,
+  formatBreadcrumbJumpAnnouncement,
+  jumpAndResolveBreadcrumb,
+  resolveBreadcrumbPath,
+} from "@/lib/treemap-breadcrumb";
 import type { SelectedNode, TreemapNode } from "@/lib/types";
 import {
   diffColor,
@@ -90,6 +103,10 @@ export function D3Treemap({
   const [size, setSize] = useState({ width: 400, height: 400 });
   const [uncontrolledPath, setUncontrolledPath] = useState<TreemapNode[]>([]);
   const path = pathProp ?? uncontrolledPath;
+  const activePath = useMemo(
+    () => resolveBreadcrumbPath(root, path),
+    [root, path],
+  );
   const setPath = useCallback(
     (next: TreemapNode[] | ((current: TreemapNode[]) => TreemapNode[])) => {
       const current = pathProp ?? uncontrolledPath;
@@ -128,7 +145,7 @@ export function D3Treemap({
   const metricUnit = metricUnitInfo.unitLabel;
   const metricUnitSuffix = metricUnitInfo.unitSuffix;
 
-  const currentNode = path.length > 0 ? path[path.length - 1] : root;
+  const currentNode = activePath.length > 0 ? activePath[activePath.length - 1] : root;
   const levelTotal = useMemo(() => {
     const children = currentNode.children ?? [];
     if (children.length > 0) {
@@ -236,51 +253,67 @@ export function D3Treemap({
       const childCount = original.children?.length ?? original.meta?.childCount ?? 0;
       const childrenText =
         childCount > 0 ? `${childCount} children available` : "no children";
-      const selectionText = `Selected ${data.name}. Level ${path.length + 1}. Value: ${formatNumber(value)} operations (${formatPercent(share)} share of level). Available children: ${childrenText}.`;
+      const selectionText = `Selected ${data.name}. Level ${activePath.length + 1}. Value: ${formatNumber(value)} operations (${formatPercent(share)} share of level). Available children: ${childrenText}.`;
 
       if (original.children && original.children.length > 0) {
-        const newPath = [root, ...path, original];
+        const newPath = [root, ...activePath, original];
         const pathString = newPath.map((n) => n.name).join(" > ");
         announce(`${selectionText} Drilled down. New path: ${pathString}.`);
-        setPath((current) => [...current, original]);
+        setPath([...activePath, original]);
       } else {
         announce(selectionText);
       }
     },
-    [levelTotal, onSelect, tileLookup, path, root, announce],
+    [levelTotal, onSelect, tileLookup, activePath, root, announce, setPath],
   );
 
-  const navigateTo = useCallback(
-    (index: number) => {
-      let targetNode: TreemapNode;
-      let newPath: TreemapNode[];
-      if (index < 0) {
-        targetNode = root;
-        newPath = [root];
-      } else {
-        targetNode = path[index];
-        newPath = [root, ...path.slice(0, index + 1)];
-      }
+  const breadcrumbNavRef = useRef<HTMLElement>(null);
 
+  const navigateTo = useCallback(
+    (breadcrumbIndex: number) => {
+      const nextPath = jumpAndResolveBreadcrumb(root, activePath, breadcrumbIndex);
+      const trail = breadcrumbTrail(root, nextPath);
+      const targetNode = trail[trail.length - 1] ?? root;
       const value = getNodeValue(targetNode);
-      const level = index < 0 ? 0 : index + 1;
       const childCount =
         targetNode.children?.length ?? targetNode.meta?.childCount ?? 0;
-      const pathString = newPath.map((n) => n.name).join(" > ");
-      const childrenText =
-        childCount > 0 ? `${childCount} children available` : "no children";
 
       announce(
-        `Navigated to ${targetNode.name} via breadcrumbs. Level ${level}. Value: ${formatNumber(value)} operations. Current path: ${pathString}. Available children: ${childrenText}.`,
+        formatBreadcrumbJumpAnnouncement({
+          nodeName: targetNode.name,
+          level: nextPath.length,
+          pathNames: trail.map((node) => node.name),
+          childCount,
+          valueLabel: formatNumber(value),
+        }),
       );
 
-      if (index < 0) {
-        setPath([]);
+      setPath(nextPath);
+    },
+    [root, activePath, announce, setPath],
+  );
+
+  const handleBreadcrumbKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLButtonElement>, index: number, count: number) => {
+      let nextIndex = index;
+      if (event.key === "ArrowRight") {
+        nextIndex = Math.min(count - 1, index + 1);
+      } else if (event.key === "ArrowLeft") {
+        nextIndex = Math.max(0, index - 1);
+      } else if (event.key === "Home") {
+        nextIndex = 0;
+      } else if (event.key === "End") {
+        nextIndex = count - 1;
+      } else {
         return;
       }
-      setPath((current) => current.slice(0, index + 1));
+      event.preventDefault();
+      const buttons = breadcrumbNavRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="treemap-breadcrumb"]',
+      );
+      buttons?.[nextIndex]?.focus();
     },
-    [root, path, announce],
+    [],
   );
 
   
@@ -314,7 +347,7 @@ export function D3Treemap({
     setHoveredId(null);
   }, []);
 
-  const breadcrumbs = [root, ...path];
+  const breadcrumbs = breadcrumbTrail(root, activePath);
 
   return (
     <div ref={containerRef} className="flex h-full min-h-0 w-full flex-col">
@@ -322,6 +355,7 @@ export function D3Treemap({
           Each Button uses size="sm" which is already h-11 (44px). The shrink-0
           prevents the row from compressing on small containers. */}
       <nav
+        ref={breadcrumbNavRef}
         aria-label="Treemap navigation"
         className="mb-2 flex min-h-[44px] shrink-0 flex-wrap items-center gap-0.5 text-xs text-zinc-400"
       >
@@ -337,8 +371,19 @@ export function D3Treemap({
               variant="ghost"
               size="sm"
               data-testid="treemap-breadcrumb"
+              data-depth={index}
               className="px-2 text-xs text-zinc-300 hover:text-white"
-              onClick={() => navigateTo(index - 1)}
+              onClick={() => navigateTo(index)}
+              onKeyDown={(event) =>
+                handleBreadcrumbKeyDown(event, index, breadcrumbs.length)
+              }
+              aria-label={
+                index === 0
+                  ? `Return to ${crumb.name}`
+                  : index === breadcrumbs.length - 1
+                    ? `Current level: ${crumb.name}`
+                    : `Jump to ${crumb.name}`
+              }
               aria-current={index === breadcrumbs.length - 1 ? "page" : undefined}
             >
               {crumb.name}

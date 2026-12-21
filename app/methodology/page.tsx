@@ -13,6 +13,7 @@ import {
 } from "@/lib/protocol-health/constants";
 import { FLOW_METHODOLOGY_ANCHORS } from "@/lib/metrics/flow-methodology-anchors";
 import { CLAIMABLE_VELOCITY_METHODOLOGY_ANCHORS } from "@/lib/metrics/claimable-velocity-methodology-anchors";
+import { SHORTCUT_GROUPS, formatKeyToken } from "@/lib/shortcuts";
 
 const FLOW_SUBSECTIONS = [
   { id: FLOW_METHODOLOGY_ANCHORS.nodes, title: "Nodes" },
@@ -109,6 +110,14 @@ export default function MethodologyPage() {
           </li>
           <li>
             <a
+              href="#keyboard-shortcuts"
+              className="text-zinc-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stellar rounded-sm"
+            >
+              Keyboard shortcuts
+            </a>
+          </li>
+          <li>
+            <a
               href={`#${FLOW_METHODOLOGY_ANCHORS.flow}`}
               className="text-zinc-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stellar rounded-sm"
             >
@@ -190,6 +199,27 @@ export default function MethodologyPage() {
             </div>
           </section>
         ))}
+
+        <section id="asset-issuer-flags" className="scroll-mt-24 space-y-3 rounded-xl border border-white/10 bg-black/20 p-5">
+          <h2 className="text-xl font-semibold text-white">Asset issuer flags</h2>
+          <p className="text-sm text-zinc-300">
+            The asset leaderboard shows Auth required and Clawback badges only for
+            enabled flags supplied with a classic issued asset row. Auth required
+            means the issuer must authorize a trustline before it can hold the
+            asset. Clawback means the issuer enabled clawback for newly created
+            holdings; an individual trustline or contract balance may have a
+            different clawback state.
+          </p>
+          <p className="text-sm text-zinc-300">
+            These are issuer account flags, corresponding to Horizon account
+            fields <code>flags.auth_required</code> and <code>flags.auth_clawback_enabled</code>.
+            The current Hubble payment-volume query supplies no issuer flag
+            snapshot, so live rows without flag metadata show no badge. Fixture
+            rows demonstrate the optional field. A missing flag is unknown,
+            not proof that it is disabled. Flags are not a historical snapshot
+            for the selected payment period and do not audit holder balances.
+          </p>
+        </section>
 
         {(() => {
           const section = METHODOLOGY_SECTIONS.find(
@@ -555,6 +585,64 @@ export default function MethodologyPage() {
                 price or fiat conversion.
               </li>
             </ul>
+          </div>
+        </section>
+
+        <section
+          id="keyboard-shortcuts"
+          className="scroll-mt-24 space-y-3 rounded-xl border border-white/10 bg-black/20 p-5"
+        >
+          <h2 className="text-xl font-semibold text-white">
+            Keyboard shortcuts
+          </h2>
+          <p className="text-sm leading-relaxed text-zinc-300">
+            Press{" "}
+            <kbd className="rounded-md border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200">
+              ?
+            </kbd>{" "}
+            on the dashboard, or use the keyboard icon in the header, to open a
+            read-only cheat sheet. Shortcuts cover period cycling, search
+            focus, CSV export, and Escape to leave drill-down. They do not
+            fire while typing in a text field and they ignore Meta, Ctrl, and
+            Alt chords so they stay clear of browser and OS bindings. Overlay
+            motion respects reduced-motion preferences. The same list is
+            documented in CONTRIBUTING.
+          </p>
+          <div className="space-y-4">
+            {SHORTCUT_GROUPS.map((group) => (
+              <div key={group.id} className="space-y-2">
+                <h3 className="text-sm font-semibold text-white">
+                  {group.title}
+                </h3>
+                <ul className="space-y-1.5 text-sm text-zinc-300">
+                  {group.shortcuts.map((shortcut) => (
+                    <li
+                      key={`${group.id}-${shortcut.label}`}
+                      className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+                    >
+                      <span>
+                        {shortcut.label}
+                        {shortcut.context ? (
+                          <span className="mt-0.5 block text-xs text-zinc-500">
+                            {shortcut.context}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="flex shrink-0 flex-wrap gap-1">
+                        {shortcut.keys.map((key) => (
+                          <kbd
+                            key={key}
+                            className="rounded-md border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[11px] text-zinc-200"
+                          >
+                            {formatKeyToken(key)}
+                          </kbd>
+                        ))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         </section>
       </div>

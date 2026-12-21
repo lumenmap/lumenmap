@@ -1,4 +1,5 @@
 import { context, propagation, SpanStatusCode, trace } from "@opentelemetry/api";
+import { withRouteTiming } from "@/lib/telemetry/latency-slo";
 
 /** Only these fixed route templates and HTTP fields may enter exported spans. */
 export type TracedRoute =
@@ -13,8 +14,10 @@ export function withApiTrace(
   handler: (request: Request) => Promise<Response>,
 ): (request: Request) => Promise<Response> {
   return (request) => {
+    const timed = () => withRouteTiming(route, () => handler(request));
+
     if (process.env.LUMENMAP_TRACING !== "console" && process.env.LUMENMAP_TRACING !== "otlp") {
-      return handler(request);
+      return timed();
     }
 
     const parent = propagation.extract(context.active(), request.headers, {
@@ -28,7 +31,7 @@ export function withApiTrace(
       parent,
       async (span) => {
         try {
-          const response = await handler(request);
+          const response = await timed();
           span.setAttribute("http.response.status_code", response.status);
           if (response.status >= 500) span.setStatus({ code: SpanStatusCode.ERROR });
           return response;

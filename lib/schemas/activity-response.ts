@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidPeriod } from "@/lib/periods";
 
 export const finiteNumberSchema = z.number().finite();
 
@@ -12,6 +13,7 @@ export const decimalStringSchema = z
 export const isoTimestampSchema = z.string().datetime({ offset: true });
 
 export const periodSchema = z.enum(["1d", "7d", "30d", "month"]);
+const activityPeriodSchema = z.string().refine(isValidPeriod, "Invalid activity period");
 
 export const dataSourceSchema = z.enum(["hubble", "fixture"]);
 
@@ -339,6 +341,10 @@ const assetPaymentVolumeSchema = z.object({
     .string()
     .refine((value) => Number.isFinite(Number(value)) && Number(value) >= 0),
   opCount: z.number().int().nonnegative(),
+  issuerFlags: z.object({
+    authRequired: z.boolean().optional(),
+    clawbackEnabled: z.boolean().optional(),
+  }).optional(),
 });
 
 const protocolBarSchema = z.object({
@@ -422,7 +428,7 @@ const liquidityFlowSummarySchema = z.object({
 });
 
 export const activityResponseSchema = z.object({
-  period: periodSchema,
+  period: activityPeriodSchema,
   start: isoTimestampSchema,
   end: isoTimestampSchema,
   source: dataSourceSchema,
@@ -447,6 +453,10 @@ export const activityResponseSchema = z.object({
   assetVolumes: z.array(assetPaymentVolumeSchema).optional(),
   classicDeFi: classicDefiBreakdownsSchema.optional(),
   liquidityFlow: liquidityFlowSummarySchema.optional(),
+  accountLifecycle: z.object({
+    created: z.number().nonnegative().nullable(),
+    merged: z.number().nonnegative().nullable(),
+  }).optional(),
   fixture: z.boolean().optional(),
 });
 

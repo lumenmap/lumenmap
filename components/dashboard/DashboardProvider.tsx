@@ -20,7 +20,14 @@ import {
 } from "@/lib/dashboard-url-state";
 import { findTreemapPath, type SearchResult } from "@/lib/search";
 import { materializeSnapshot } from "@/lib/snapshots/materialize";
+import { resolvePeriod } from "@/lib/periods";
 import type { ResearchSnapshot } from "@/lib/snapshots/types";
+import {
+  collectActivityProvenanceNetworks,
+  MIXED_PAYLOAD_NOTICE,
+  provenanceNetworksAgree,
+  type DashboardNetworkId,
+} from "@/lib/network";
 import type {
   ActivityVisualizationResponse,
   ActivityWindow,
@@ -61,8 +68,11 @@ interface DashboardContextValue {
   flowViewEnabled: boolean;
   metric: DashboardMetricId;
   setMetric: (metric: DashboardMetricId) => void;
-  network: import("@/lib/network").DashboardNetworkId;
-  setNetwork: (network: import("@/lib/network").DashboardNetworkId) => void;
+  network: DashboardNetworkId;
+  setNetwork: (network: DashboardNetworkId) => void;
+  /** Toast copy after an invalid, mixed, or provenance-mismatched network. */
+  networkNotice: string | null;
+  clearNetworkNotice: () => void;
   data?: ActivityVisualizationResponse;
   isLoading: boolean;
   isError: boolean;
@@ -90,16 +100,70 @@ interface DashboardContextValue {
 }
 
 const DashboardContext = createContext<DashboardContextValue | null>(null);
+const confirmedEstimates = new Set<string>();
+
+function needsEstimate(period: Period): boolean {
+  const { start, end } = resolvePeriod(period);
+  return Math.ceil((end.getTime() - start.getTime() + 1) / 86_400_000) > 7;
+}
+
+async function confirmPeriodEstimate(
+  period: Period,
+  network: import("@/lib/network").DashboardNetworkId,
+): Promise<boolean> {
+  if (!needsEstimate(period)) return true;
+  const params = new URLSearchParams({ period, estimateOnly: "true" });
+  if (network !== "mainnet") params.set("network", network);
+  const response = await fetch(`/api/v1/activity?${params}`);
+  if (response.status === 204) return true;
+  const body = (await response.json()) as { code?: string; message?: string };
+  if (response.status !== 409 || body.code !== "ACTIVITY_ESTIMATE_CONFIRMATION_REQUIRED") {
+    throw new Error(body.message ?? "Unable to estimate this range.");
+  }
+  if (!window.confirm(body.message ?? "Continue with this range?")) return false;
+  confirmedEstimates.add(`${period}:${network}:current`);
+  return true;
+}
+
+function activityRetry(failureCount: number, error: Error): boolean {
+  return (error as Error & { code?: string }).code !== "ESTIMATE_CANCELLED" && failureCount < 3;
+}
+
+function payloadMatchesNetwork(
+  payload: ActivityVisualizationResponse | undefined,
+  network: DashboardNetworkId,
+): boolean {
+  if (!payload) return true;
+  return provenanceNetworksAgree(
+    network,
+    collectActivityProvenanceNetworks(payload),
+  );
+}
 
 async function fetchActivity(
   period: Period,
-  network: import("@/lib/network").DashboardNetworkId,
+  network: DashboardNetworkId,
   window: ActivityWindow = "current",
 ): Promise<ActivityVisualizationResponse> {
   const params = new URLSearchParams({ period });
   if (network !== "mainnet") params.set("network", network);
-  if (window !== "current") params.set("window", window);
-  const response = await fetch(`/api/v1/activity?${params}`);
+  if (activityWindow !== "current") params.set("window", activityWindow);
+  const confirmationKey = `${period}:${network}:${activityWindow}`;
+  if (confirmedEstimates.has(confirmationKey)) params.set("confirmEstimate", "true");
+  let response = await fetch(`/api/v1/activity?${params}`);
+  if (response.status === 409) {
+    const body = (await response.json()) as { code?: string; message?: string };
+    if (body.code === "ACTIVITY_ESTIMATE_CONFIRMATION_REQUIRED") {
+      if (!window.confirm(body.message ?? "Continue with this range?")) {
+        const error = new Error("Query canceled. Choose another time range to continue.") as Error & { code: string };
+        error.code = "ESTIMATE_CANCELLED";
+        throw error;
+      }
+      confirmedEstimates.add(confirmationKey);
+      params.set("confirmEstimate", "true");
+      response = await fetch(`/api/v1/activity?${params}`);
+    }
+  }
   if (!response.ok) {
     const body = (await response.json()) as { code?: string; message?: string };
     const error = new Error(body.message ?? "Failed to load activity data") as Error & {
@@ -203,8 +267,10 @@ export function DashboardProvider({
   );
   const [chartView, setChartViewState] = useState<ChartViewId>("treemap");
   const [metric, setMetricState] = useState<DashboardMetricId>("ops");
-  const [network, setNetworkState] =
-    useState<import("@/lib/network").DashboardNetworkId>("mainnet");
+  const [network, setNetworkState] = useState<DashboardNetworkId>(
+    snapshot?.network ?? "mainnet",
+  );
+  const [urlNetworkNotice, setUrlNetworkNotice] = useState<string | null>(null);
   const [selectedNode, setSelectedNode] = useState<SelectedNode | null>(null);
   const [activeLevelPath, setActiveLevelPath] = useState<TreemapNode[]>([]);
   const [focusRequest, setFocusRequest] = useState<SearchResult | null>(null);
@@ -215,6 +281,7 @@ export function DashboardProvider({
   const [flowMode, setFlowMode] = useState<"graph" | "table">("graph");
   const [egoAddress, setEgoAddress] = useState<string | null>(null);
   const pendingPathSegments = useRef<string[] | null>(null);
+  const periodRequestId = useRef(0);
   const selectionApplied = useRef(false);
   const [urlReady, setUrlReady] = useState(readOnly);
   const frozen = useMemo(
@@ -240,11 +307,11 @@ export function DashboardProvider({
       pendingPathSegments.current = parsed.pathSegments;
     }
     // Defer state updates so hydration does not cascade synchronously in the effect body.
-    queueMicrotask(() => {
+    const applyUrlState = (periodAllowed: boolean) => {
       if (new URLSearchParams(window.location.search).get("view") === "flow") {
         setVisualizationState("flow");
       }
-      if (parsed.period) setPeriodState(parsed.period);
+      if (parsed.period && periodAllowed) setPeriodState(parsed.period);
       if (parsed.comparePeriod) setComparePeriod(parsed.comparePeriod);
       if (parsed.treemapDiff) setTreemapDiffState(true);
       if (parsed.metric) setMetricState(parsed.metric);
@@ -253,22 +320,46 @@ export function DashboardProvider({
         setChartViewState("flow");
       }
       if (parsed.network) setNetworkState(parsed.network);
+      if (parsed.networkNotice) setUrlNetworkNotice(parsed.networkNotice);
       if (parsed.flowMode) setFlowMode(parsed.flowMode);
       if (parsed.egoAddress) setEgoAddress(parsed.egoAddress);
       const query = new URLSearchParams(window.location.search).get("q");
       if (query) setSearchQueryState(query);
       setUrlReady(true);
+    };
+    queueMicrotask(() => {
+      if (parsed.period && needsEstimate(parsed.period)) {
+        void confirmPeriodEstimate(parsed.period, parsed.network ?? "mainnet")
+          .then(applyUrlState)
+          .catch(() => applyUrlState(false));
+      } else {
+        applyUrlState(true);
+      }
     });
   }, [flowViewEnabled, readOnly]);
 
   const handleSetPeriod = useCallback((newPeriod: Period) => {
     if (readOnly) return;
-    setSelectedNode(null);
-    setActiveLevelPath([]);
-    setFocusRequest(null);
-    pendingPathSegments.current = null;
-    setPeriodState(newPeriod);
-  }, [readOnly]);
+    const requestId = ++periodRequestId.current;
+    const apply = () => {
+      setSelectedNode(null);
+      setActiveLevelPath([]);
+      setFocusRequest(null);
+      pendingPathSegments.current = null;
+      setPeriodState(newPeriod);
+    };
+    if (!needsEstimate(newPeriod)) {
+      apply();
+      return;
+    }
+    void confirmPeriodEstimate(newPeriod, network)
+      .then((allowed) => { if (allowed && requestId === periodRequestId.current) apply(); })
+      .catch(() => {
+        if (requestId === periodRequestId.current) {
+          window.alert("Unable to estimate this range. Please try again later.");
+        }
+      });
+  }, [readOnly, network]);
 
   const handleSetTreemapView = useCallback((newView: TreemapViewId) => {
     if (readOnly) return;
@@ -314,22 +405,28 @@ export function DashboardProvider({
   );
 
   const handleSetNetwork = useCallback(
-    (next: import("@/lib/network").DashboardNetworkId) => {
+    (next: DashboardNetworkId) => {
       if (readOnly) return;
       setSelectedNode(null);
       setActiveLevelPath([]);
       setFocusRequest(null);
       pendingPathSegments.current = null;
+      setUrlNetworkNotice(null);
       setNetworkState(next);
     },
-    [readOnly],
+    [readOnly, period],
   );
+
+  const clearNetworkNotice = useCallback(() => {
+    setUrlNetworkNotice(null);
+  }, []);
 
   const query = useQuery({
     queryKey: ["activity", period, network],
     queryFn: () => fetchActivity(period, network),
     enabled: urlReady && !readOnly,
     staleTime: 60_000,
+    retry: activityRetry,
   });
 
   const comparisonQuery = useQuery({
@@ -337,6 +434,7 @@ export function DashboardProvider({
     queryFn: () => fetchActivity(comparePeriod as Period, network),
     enabled: urlReady && comparePeriod !== null && !readOnly,
     staleTime: 60_000,
+    retry: activityRetry,
   });
 
   // Previous equal-length window backing the treemap diff overlay (#447).
@@ -350,6 +448,7 @@ export function DashboardProvider({
     queryFn: () => fetchActivity(period, network, "prev"),
     enabled: diffEnabled,
     staleTime: 60_000,
+    retry: activityRetry,
   });
 
   useEffect(() => {
@@ -433,13 +532,20 @@ export function DashboardProvider({
       setPeriod: handleSetPeriod,
       comparePeriod,
       setComparePeriod: handleSetComparePeriod,
-      comparisonData: comparisonQuery.data,
+      comparisonData:
+        comparisonQuery.data &&
+        payloadMatchesNetwork(comparisonQuery.data, network)
+          ? comparisonQuery.data
+          : undefined,
       comparisonLoading:
         comparisonQuery.isLoading || comparisonQuery.isFetching,
       comparisonError: comparisonQuery.error,
       treemapDiff,
       setTreemapDiff: handleSetTreemapDiff,
-      previousData: previousQuery.data,
+      previousData:
+        previousQuery.data && payloadMatchesNetwork(previousQuery.data, network)
+          ? previousQuery.data
+          : undefined,
       previousLoading: previousQuery.isLoading || previousQuery.isFetching,
       previousError: previousQuery.error,
       treemapView,
@@ -451,11 +557,38 @@ export function DashboardProvider({
       setMetric: handleSetMetric,
       network,
       setNetwork: handleSetNetwork,
-      data: readOnly ? frozen?.data : query.data,
+      networkNotice:
+        urlNetworkNotice ??
+        ((readOnly && frozen?.data && !payloadMatchesNetwork(frozen.data, network)) ||
+        (!readOnly && query.data && !payloadMatchesNetwork(query.data, network)) ||
+        (comparisonQuery.data &&
+          !payloadMatchesNetwork(comparisonQuery.data, network)) ||
+        (previousQuery.data &&
+          !payloadMatchesNetwork(previousQuery.data, network))
+          ? MIXED_PAYLOAD_NOTICE
+          : null),
+      clearNetworkNotice,
+      data: readOnly
+        ? frozen?.data && payloadMatchesNetwork(frozen.data, network)
+          ? frozen.data
+          : undefined
+        : query.data && payloadMatchesNetwork(query.data, network)
+          ? query.data
+          : undefined,
       isLoading: readOnly ? false : query.isLoading,
-      isError: readOnly ? false : query.isError,
+      isError:
+        readOnly
+          ? Boolean(frozen?.data && !payloadMatchesNetwork(frozen.data, network))
+          : query.isError ||
+            Boolean(query.data && !payloadMatchesNetwork(query.data, network)),
       isFetching: readOnly ? false : query.isFetching,
-      error: readOnly ? null : query.error,
+      error: readOnly
+        ? frozen?.data && !payloadMatchesNetwork(frozen.data, network)
+          ? new Error(MIXED_PAYLOAD_NOTICE)
+          : null
+        : query.data && !payloadMatchesNetwork(query.data, network)
+          ? new Error(MIXED_PAYLOAD_NOTICE)
+          : query.error,
       refetch: readOnly ? async () => frozen?.data : query.refetch,
       selectedNode,
       setSelectedNode,
@@ -494,6 +627,8 @@ export function DashboardProvider({
       handleSetMetric,
       network,
       handleSetNetwork,
+      urlNetworkNotice,
+      clearNetworkNotice,
       query.data,
       query.isLoading,
       query.isError,

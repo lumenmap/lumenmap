@@ -32,14 +32,14 @@ Single-page dashboard. Data comes from [Hubble](https://developers.stellar.org/d
 - Two views: **Operation Types** and **Accounts & Contracts**
 - Five treemap metrics: operation count, transaction count, XLM payment volume, verified Circle USDC volume, and adapter-backed Protocol TVL
 - Period filters: 1 day, 7 days, 30 days, calendar month, plus side-by-side period comparison
-- Shareable URL state: period, metric, view, drill-down path, network, and comparison period
+- Shareable URL state: period, metric, view, drill-down path, network, and comparison period. Invalid or mixed `network` values fall back to mainnet.
 - KPI cards: total operations, Soroban share, top category, active contracts, active wallets, and active destinations (sparklines on operations and Soroban share)
 - Operations-vs-transactions time-series chart (UTC buckets, partial-bucket flags), stacked category-share area chart (absolute and % modes, UTC buckets), and daily / hour-of-week activity heatmaps
 - Network fee pressure sparklines for classic p95 charged fees and Soroban average non-refundable resource fees, with operation counts on the same period (when Hubble fee columns are available)
 - Dashboard search across loaded accounts, contracts, assets, protocols, and categories
 - Protocol activity ranking grouped by protocol, with entity labels for known wallets and contracts
 - Per-asset payment-volume panel (native units, issuers kept distinct)
-- Detail panel with share, activity count, protocol, address, and approximate first-seen/age context for accounts and contracts
+- Detail panel with share, activity count, protocol, address, approximate first-seen/age context for accounts and contracts, and optional WASM hash / build metadata for contracts
 - Fixture mode for credential-free local runs on deterministic sample data (not live mainnet data)
 - Responsive dark layout
 
@@ -113,6 +113,11 @@ Dataset: `crypto-stellar.crypto_stellar_dbt` (mainnet default)
 The dashboard header selects `mainnet` (default) or `testnet`. Selection is
 mirrored in the URL as `?network=testnet` and in activity API metadata as
 `metricProvenance.*.coverage.network` (`stellar_mainnet` | `stellar_testnet`).
+Invalid `network` values fall back to mainnet with a toast. Conflicting
+repeats such as `?network=mainnet&network=testnet` are refused so one view
+never mixes networks. Non-mainnet sessions show a persistent banner with
+text and an icon. Fixture testnet views also label the payload as a
+**Fixture testnet pack**. Full rules: [`docs/network-param.md`](docs/network-param.md).
 
 Dataset env overrides (never commit secrets):
 
@@ -152,6 +157,10 @@ explicit disabled message). Ops / transactions remain available.
 ### Entity first-seen context
 
 Selecting an account or contract loads `GET /api/v1/entities/first-seen?type=account|contract&id=...&network=mainnet|testnet` independently of dashboard activity. The response gives the earliest observed Hubble operation for accounts or hourly contract fee record for contracts. This is **not a creation timestamp**: earlier activity may be absent, Hubble ingestion can lag, and contract times are rounded to an hour. The panel labels age as approximate and shows “Unavailable” if no record is found or the optional lookup fails. This lookup is limited to the lower of the configured BigQuery maximum bytes billed and 1 GB, with a 24-hour positive cache and a 15-minute unavailable cache. Fixture entities use fixed sample dates.
+
+### Contract WASM hash and build metadata
+
+Selecting a contract also loads `GET /api/v1/entities/contract-build?id=C...&network=mainnet|testnet`. The panel shows the WASM hash, executable kind, last-modified ledger, and optional Hubble cost-input counts in a definition list, with a copy-hash control and a Stellar Expert link. Missing Hubble bronze rows, Horizon gaps, and lookup failures show an unavailable state. Named fixture contracts include a sample hash. Trust limits are in [`docs/contract-build-metadata.md`](docs/contract-build-metadata.md).
 
 ---
 
@@ -840,7 +849,9 @@ metric; a category counts operations and never identifies a pool or a balance. T
 
 Press `?` on the dashboard (or the keyboard icon in the header) to open the
 shortcuts dialog. The dialog is rendered from `lib/shortcuts.ts`; the table
-below mirrors it — update both together.
+below, [CONTRIBUTING](CONTRIBUTING.md#keyboard-shortcuts), and the
+methodology help page (`/methodology#keyboard-shortcuts`) mirror it — update
+them together.
 
 | Shortcut | Action |
 | --- | --- |
@@ -851,6 +862,7 @@ below mirrors it — update both together.
 | `[` | Previous period |
 | `]` | Next period |
 | `↑` `↓` `←` `→` | Change period (while the period selector is focused) |
+| `e` | Export the current view as CSV |
 | `Tab` | Move between treemap tiles |
 | `Enter` / `Space` | Open details for, or drill into, the focused tile |
 | `↑` `↓` `←` `→` | Switch treemap view (while the view selector is focused) |
@@ -858,8 +870,9 @@ below mirrors it — update both together.
 | `?` | Show or hide the shortcuts dialog |
 | `Esc` | Close the shortcuts dialog |
 
-Shortcuts never fire while typing in a text field, so `?` and `/` can be
-typed into search and other inputs normally.
+Shortcuts never fire while typing in a text field, so `?`, `/`, and `e` can
+be typed into search and other inputs normally. Meta, Ctrl, and Alt chords
+are ignored so dashboard shortcuts do not override browser or OS bindings.
 
 ## Contributing
 

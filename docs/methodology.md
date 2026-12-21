@@ -29,7 +29,10 @@ The interactive copy lives at [`/methodology`](/methodology). Section anchors:
 | Flow · edges | `#flow-edges` |
 | Flow · sampling and coverage | `#flow-sampling` |
 | Flow · asset modes | `#flow-asset-modes` |
+| Keyboard shortcuts | `#keyboard-shortcuts` |
 
 Source of truth for metric section bodies: [`lib/metrics/methodology.ts`](../lib/metrics/methodology.ts).
+
+Dashboard keyboard shortcuts (period, search focus, CSV export, Escape drill-down, and the `?` cheat sheet) are listed on the interactive methodology page at `#keyboard-shortcuts`. They are defined in [`lib/shortcuts.ts`](../lib/shortcuts.ts) and documented in [CONTRIBUTING](../CONTRIBUTING.md#keyboard-shortcuts).
 
 Payment-flow graph anchors are exported from [`lib/metrics/flow-methodology-anchors.ts`](../lib/metrics/flow-methodology-anchors.ts) so the Flow legend and coverage badge link to stable ids. The canonical edge rules are in [`metric-methodology.md`](./metric-methodology.md#payment-flow-graph).

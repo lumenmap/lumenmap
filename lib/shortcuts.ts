@@ -3,8 +3,9 @@
  *
  * The `KeyboardShortcuts` overlay renders these entries, the global key
  * handler in `components/dashboard/KeyboardShortcuts.tsx` acts on
- * `SHORTCUT_KEYS`, and the README "Keyboard shortcuts" table mirrors them.
- * Keep all three in sync when adding or changing a shortcut.
+ * `SHORTCUT_KEYS`, and the README, CONTRIBUTING, and methodology help
+ * pages mirror them. Keep those surfaces in sync when adding or changing
+ * a shortcut.
  */
 
 export type ShortcutScope = "global" | "widget";
@@ -32,11 +33,27 @@ export const SHORTCUT_KEYS = {
   focusSearch: "/",
   previousPeriod: "[",
   nextPeriod: "]",
+  export: "e",
   escape: "Escape",
 } as const;
 
 /** Selector for the search input, used by the `/` focus shortcut. */
 export const SEARCH_INPUT_SELECTOR = '[data-testid="dashboard-search-input"]';
+
+/** Treemap CSV export button, used by the `e` export shortcut. */
+export const EXPORT_CSV_SELECTOR = '[data-testid="dashboard-export-csv"]';
+
+/** Flow CSV export button, used by the `e` export shortcut in Flow view. */
+export const FLOW_EXPORT_SELECTOR = '[data-testid="dashboard-export-flow"]';
+
+/**
+ * True when a browser or OS chord is held. Dashboard shortcuts never bind
+ * Meta/Ctrl/Alt combinations so they cannot steal Find, Reload, or similar.
+ * Shift is allowed because `?` is typed as Shift+/ on most layouts.
+ */
+export function hasBrowserModifier(event: KeyboardEvent): boolean {
+  return event.metaKey || event.ctrlKey || event.altKey;
+}
 
 export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
@@ -87,6 +104,17 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
         label: "Change period",
         scope: "widget",
         context: "While the period selector is focused",
+      },
+    ],
+  },
+  {
+    id: "export",
+    title: "Export",
+    shortcuts: [
+      {
+        keys: [SHORTCUT_KEYS.export],
+        label: "Export the current view as CSV",
+        scope: "global",
       },
     ],
   },
@@ -161,7 +189,7 @@ export function formatKeyToken(key: string): string {
 
 /**
  * True when the event originated in a text-entry context, where printable
- * keys (including `?` and `/`) must never trigger global shortcuts.
+ * keys (including `?`, `/`, and `e`) must never trigger global shortcuts.
  */
 export function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) {

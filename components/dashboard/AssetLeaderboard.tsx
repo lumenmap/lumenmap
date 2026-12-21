@@ -21,6 +21,25 @@ const COLUMNS: { key: LeaderboardSortKey; label: string }[] = [
   { key: "share", label: "Share" },
 ];
 
+function IssuerFlagBadge({ label, definition }: { label: string; definition: string }) {
+  return (
+    <details className="text-xs font-normal">
+      <summary
+        title={definition}
+        className="w-fit cursor-help list-none rounded border border-amber-400/40 px-1.5 py-0.5 text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stellar"
+      >
+        {label}
+      </summary>
+      <div className="mt-1 w-44 whitespace-normal rounded border border-white/20 bg-zinc-900 p-2 text-zinc-200">
+        {definition}{" "}
+        <a className="underline hover:text-white" href="/methodology#asset-issuer-flags">
+          Methodology
+        </a>
+      </div>
+    </details>
+  );
+}
+
 export function AssetLeaderboardTable({ result }: { result: LeaderboardResult }) {
   const [sort, setSort] = useState<{ key: LeaderboardSortKey; direction: "asc" | "desc" }>({
     key: "volume",
@@ -47,6 +66,7 @@ export function AssetLeaderboardTable({ result }: { result: LeaderboardResult })
     <div className="flex flex-col gap-3">
       <p className="text-xs text-zinc-400">
         Volumes are native units and are not converted across assets.
+        {" "}Issuer flag badges appear only when enabled flags are available.
         {result.dropped > 0
           ? ` ${result.dropped} row${result.dropped === 1 ? "" : "s"} omitted because the amount could not be parsed.`
           : ""}
@@ -67,7 +87,25 @@ export function AssetLeaderboardTable({ result }: { result: LeaderboardResult })
           <tbody>
             {rows.map((row) => (
               <tr key={`${row.code}:${row.issuer ?? "native"}`} className="border-t border-white/10">
-                <td className="py-2 pr-3 font-semibold text-white">{row.code}</td>
+                <td className="py-2 pr-3 font-semibold text-white">
+                  <span>{row.code}</span>
+                  {row.issuerFlags?.authRequired || row.issuerFlags?.clawbackEnabled ? (
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {row.issuerFlags.authRequired ? (
+                        <IssuerFlagBadge
+                          label="Auth required"
+                          definition="The issuer must approve trustlines before holders can receive this asset."
+                        />
+                      ) : null}
+                      {row.issuerFlags.clawbackEnabled ? (
+                        <IssuerFlagBadge
+                          label="Clawback"
+                          definition="The issuer enabled clawback for new balances; individual holdings may differ."
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
+                </td>
                 <td className="py-2 pr-3">
                   {row.issuer ? (
                     <span className="flex flex-wrap items-center gap-2">

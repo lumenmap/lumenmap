@@ -230,6 +230,12 @@ export interface CategoryRow {
   xlm_volume?: number;
 }
 
+/** Selected-period operation counts; null means the subtype row was absent. */
+export interface AccountLifecycle {
+  created: number | null;
+  merged: number | null;
+}
+
 export interface ContractRow {
   contract_id: string;
   op_count: number;
@@ -284,6 +290,8 @@ export interface AssetPaymentVolumeRow {
   asset: AssetIdentity;
   amount: string;
   opCount: number;
+  /** Optional snapshot of the classic issuer account flags, not holder trustline flags. */
+  issuerFlags?: { authRequired?: boolean; clawbackEnabled?: boolean };
 }
 
 export interface LiquidityFlowSubtypeShare {
@@ -563,6 +571,7 @@ export interface ActivityVisualizationResponse extends ActivityResponseMetadata 
   assetVolumes?: AssetPaymentVolumeRow[];
   classicDeFi?: ClassicDefiBreakdowns;
   liquidityFlow?: LiquidityFlowSummary;
+  accountLifecycle?: AccountLifecycle;
   /** Present and true when the API returned static fixture data (no GCP credentials). */
   fixture?: boolean;
 }

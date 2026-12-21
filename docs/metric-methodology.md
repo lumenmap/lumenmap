@@ -64,6 +64,17 @@ explorer statistic.
 | **Excludes** | No operation type is deliberately excluded from Total Operations. A missing or delayed Hubble row is not counted. |
 | **Limitations** | This is not a transaction count: one transaction can contain multiple operations. Category mapping is a presentation grouping and can change only with a methodology version change. Subject to the common partial-period, freshness, cache, and inclusive-boundary limitations. |
 
+### Account lifecycle operations
+
+The account lifecycle panel reports operation counts (`COUNT(*)`) for the exact Hubble
+`type_string` values `create_account` and `account_merge` from the [Operations](#operations)
+query, within the selected activity period. These operation types remain in the
+Payments category for category totals. A missing subtype row is shown as
+**Unavailable**, rather than assumed to mean zero. A present row with a zero
+count is shown as zero. The figures count operations, not distinct accounts;
+they do not measure net account growth or trace merge destinations. The common
+freshness and partial-period limits apply.
+
 ### Operation categories
 
 **Methodology ID:** `operation-categories` · **Version:** `1.0.0`
@@ -115,6 +126,27 @@ particular, summing operation-type counts must never be labelled “transactions
 | **Includes** | Successful direct `payment` operation amounts represented in Hubble, attributed to the asset sent by the operation. |
 | **Excludes** | Path-payment operations, `create_account` starting balances, DEX trades, liquidity-pool flows, fees, and any non-payment operation. They require separate definitions and are not payment volume. |
 | **Limitations** | Returned by the dashboard and API for XLM and verified Circle USDC; unsupported same-code assets are excluded from the USDC scope. Asset units have different meanings and decimals; displaying “total volume” across XLM, issued assets, or other assets is prohibited unless a separately documented versioned normalization specifies the price source, quote currency, timestamp, missing-price policy, and aggregation. Hubble freshness and partial-period limits apply. |
+
+#### Asset issuer flag badges
+
+The asset leaderboard can display **Auth required** and **Clawback** for classic
+issued assets when optional `issuerFlags.authRequired` and
+`issuerFlags.clawbackEnabled` booleans are supplied with a volume row. These
+represent the issuer account flags `AUTH_REQUIRED_FLAG` and
+`AUTH_CLAWBACK_ENABLED_FLAG`, exposed by Horizon account responses as
+`flags.auth_required` and `flags.auth_clawback_enabled`. See Stellar's
+[asset overview](https://developers.stellar.org/docs/learn/fundamentals/stellar-data-structures/assets)
+and [clawback guide](https://developers.stellar.org/docs/build/guides/transactions/clawbacks).
+The payment-volume Hubble query does not return account flags. Current live
+rows therefore have no badge unless a flag snapshot is separately supplied;
+fixture rows exercise the optional field. Missing or malformed values mean
+unknown, not disabled. False values produce no badge. Native XLM and rows
+identified as contract tokens have no issuer-account badges.
+
+Issuer account clawback enabled does not prove that every existing trustline
+or contract balance can be clawed back: that depends on the holder's balance
+state and when it was created. These badges are descriptive metadata, not
+payment-period metrics or a holder-level authorization audit.
 
 ### USDC payment volume
 

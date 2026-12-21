@@ -101,13 +101,24 @@ describe("KeyboardShortcuts overlay", () => {
     const instructions = document.getElementById(describedBy ?? "");
     expect(instructions?.textContent).toContain("Tab");
     expect(instructions?.textContent).toContain("Esc");
+    expect(instructions?.textContent).toContain("Read-only list");
+    const methodologyLink = instructions?.querySelector(
+      'a[href="/methodology#keyboard-shortcuts"]',
+    );
+    expect(methodologyLink?.textContent).toBe("methodology help");
 
     // Initial focus lands inside the dialog so screen readers announce it.
     expect(document.activeElement).toBe(dialog);
 
-    // Groups cover the issue's four areas plus the dialog itself.
+    // Groups cover the issue's four areas plus export and the dialog itself.
     const titles = SHORTCUT_GROUPS.map((group) => group.title);
-    for (const title of ["Search", "Period", "Treemap", "Detail panel"]) {
+    for (const title of [
+      "Search",
+      "Period",
+      "Export",
+      "Treemap",
+      "Detail panel",
+    ]) {
       expect(titles).toContain(title);
     }
     for (const group of SHORTCUT_GROUPS) {
@@ -183,7 +194,9 @@ describe("KeyboardShortcuts overlay", () => {
     expect(dialog).toBeTruthy();
 
     const focusables = Array.from(
-      dialog?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? [],
+      dialog?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) ?? [],
     );
     expect(focusables.length).toBeGreaterThan(0);
     const first = focusables[0];
@@ -252,6 +265,40 @@ describe("KeyboardShortcuts global handler", () => {
     pressShortcut(SHORTCUT_KEYS.escape);
     expect(state.setSelectedNode).not.toHaveBeenCalled();
   });
+
+  it("ignores shortcuts when a browser or OS modifier is held", () => {
+    render();
+    act(() => {
+      fireEvent.keyDown(document, { key: SHORTCUT_KEYS.help, metaKey: true });
+    });
+    expect(openDialog()).toBeNull();
+    act(() => {
+      fireEvent.keyDown(document, {
+        key: SHORTCUT_KEYS.focusSearch,
+        ctrlKey: true,
+      });
+    });
+    expect(state.setPeriod).not.toHaveBeenCalled();
+    act(() => {
+      fireEvent.keyDown(document, { key: SHORTCUT_KEYS.export, altKey: true });
+    });
+    expect(openDialog()).toBeNull();
+  });
+
+  it("exports the current view as CSV when e is pressed", () => {
+    const exportClick = vi.fn();
+    const button = document.createElement("button");
+    button.setAttribute("data-testid", "dashboard-export-csv");
+    button.addEventListener("click", exportClick);
+    document.body.appendChild(button);
+    try {
+      render();
+      pressShortcut(SHORTCUT_KEYS.export);
+      expect(exportClick).toHaveBeenCalledTimes(1);
+    } finally {
+      button.remove();
+    }
+  });
 });
 
 describe("shortcut list matches implemented handlers", () => {
@@ -292,6 +339,20 @@ describe("shortcut list matches implemented handlers", () => {
       render();
       pressShortcut(SHORTCUT_KEYS.nextPeriod);
       expect(state.setPeriod).toHaveBeenCalledWith("7d");
+    },
+    [SHORTCUT_KEYS.export]: () => {
+      const exportClick = vi.fn();
+      const button = document.createElement("button");
+      button.setAttribute("data-testid", "dashboard-export-csv");
+      button.addEventListener("click", exportClick);
+      document.body.appendChild(button);
+      try {
+        render();
+        pressShortcut(SHORTCUT_KEYS.export);
+        expect(exportClick).toHaveBeenCalledTimes(1);
+      } finally {
+        button.remove();
+      }
     },
     [SHORTCUT_KEYS.escape]: () => {
       state.selectedNode = { name: "Payments", meta: { nodeId: "payments" } };

@@ -7,6 +7,7 @@ Thank you for your interest in contributing. This guide covers everything you ne
 ## Table of contents
 
 - [Architecture overview](#architecture-overview)
+- [API](#api)
 - [Prerequisites](#prerequisites)
 - [Getting started](#getting-started)
 - [Fixture mode vs live mode](#fixture-mode-vs-live-mode)
@@ -42,6 +43,27 @@ Browser
 ```
 
 The API has two modes. **Fixture mode** returns hardcoded sample data so the dashboard is fully functional without a GCP account. **Live mode** queries the [Hubble](https://developers.stellar.org/docs/data/analytics/hubble) dataset on BigQuery.
+
+---
+
+## API
+
+Public HTTP contracts live in [`lib/openapi/document.ts`](lib/openapi/document.ts) and are served at `/api/openapi.json`. Import that document into Swagger Editor or Redoc to inspect parameters, error envelopes, and partial-failure payloads.
+
+Error and soft-fail examples are part of the OpenAPI document:
+
+- `400` uses `{ code, message }` and may include `supported`.
+- `429` uses `{ code: "RATE_LIMITED", message, retryAfterSeconds }` from `rateLimitExceededResponse`.
+- `500` / `503` use the public `{ code, message }` envelope, except activity response validation, which returns `publicValidationErrorBody()` (`{ error }`).
+- Optional Hubble queries soft-fail on HTTP 200: unavailable KPIs stay `null`, liquidity subtypes use `available: false`, and protocol-health missing inputs are marked `unavailable`.
+
+Keep examples aligned with the Zod schemas and public helpers under `lib/schemas`. After changing an envelope or example, run:
+
+```bash
+npx tsx --test lib/openapi/document.test.ts lib/openapi/examples.test.ts
+```
+
+`lib/openapi/examples.test.ts` checks that examples validate against the OpenAPI schemas, match a committed snapshot, and parse with the public error helpers.
 
 ---
 
@@ -221,6 +243,7 @@ scripts/
 | `npm run test:hubble` | Smoke-tests all BigQuery queries (requires GCP) |
 | `npm run sync:directory` | Pulls entity labels from Stellar Expert |
 | `npm run entities:validate` | Check curated entity addresses and required fields |
+| `npm run check:entities` | CI and pre-commit alias for entity registry validation |
 | `npm run test:entities` | Exercise valid and invalid entity fixtures |
 | `npm run storybook` | Fixture-only Storybook for core dashboard components |
 | `npm run build-storybook` | Static Storybook build (also used by the optional CI job) |
@@ -313,16 +336,26 @@ This overwrites `data/directory.json`. Commit both the script run and any manual
 
 ## Keyboard shortcuts
 
-Dashboard shortcuts are defined once in [`lib/shortcuts.ts`](lib/shortcuts.ts)
-and listed in the README's [Keyboard shortcuts](README.md#keyboard-shortcuts)
-table. When you add or change a shortcut:
+Dashboard shortcuts are defined once in [`lib/shortcuts.ts`](lib/shortcuts.ts).
+Press `?` on the dashboard (or the keyboard icon in the header) to open the
+read-only cheat sheet. The same list is mirrored in the README's
+[Keyboard shortcuts](README.md#keyboard-shortcuts) table and on the
+methodology help page (`/methodology#keyboard-shortcuts`).
+
+Shortcuts cover period cycling (`[` / `]`), search focus (`/`), CSV export
+(`e`), and Escape to leave drill-down or close overlays. They never fire
+while typing in a text field, and they ignore Meta/Ctrl/Alt chords so they
+do not conflict with browser or OS shortcuts. Overlay motion respects
+`prefers-reduced-motion`.
+
+When you add or change a shortcut:
 
 1. Update `SHORTCUT_GROUPS` / `SHORTCUT_KEYS` in `lib/shortcuts.ts` (the `?`
-   overlay renders from them).
+   overlay and the methodology help page render from them).
 2. Update the handler in
    `components/dashboard/KeyboardShortcuts.tsx` (or the owning widget for
    widget-scoped keys).
-3. Update the README table and the tests in
+3. Update the README table, this section, and the tests in
    `components/dashboard/KeyboardShortcuts.test.tsx`.
 
 ---
@@ -340,15 +373,15 @@ Entries in `entities.json` override `directory.json` for the same address. Use `
 
 Valid categories: `defi`, `exchange`, `wallet`, `anchor`, `issuer`, `other`.
 
-Each curated entry also needs one protocol `tag`: `dex` (trading venues and pools), `anchor` (fiat on/off ramps), `payments` (payment and wallet services), `infra` (network tooling), `nft` (NFT services), or `other` (none of these). These tags are separate from the existing entity `category` and the free-text `protocol` name. Choose the service's primary role; use `other` when the evidence does not support a more specific tag. Directory labels without curated tags appear under Other in the dashboard filter. The chip filter is available in actor and Protocol TVL views and narrows both the treemap and table.
+Each curated entry may also have a protocol `tag`: `dex` (trading venues and pools), `anchor` (fiat on/off ramps), `payments` (payment and wallet services), `infra` (network tooling), `nft` (NFT services), or `other` (none of these). These tags are separate from the existing entity `category` and the free-text `protocol` name. Choose the service's primary role; use `other` when the evidence does not support a more specific tag. Labels without tags appear under Other in the dashboard filter. The chip filter is available in actor and Protocol TVL views and narrows both the treemap and table.
 
 ### Proposing a label
 
-Open an [Entity Label Proposal](.github/ISSUE_TEMPLATE/entity_label_proposal.yml) issue before changing `data/entities.json`, or include the same evidence in the entity review section of your PR. Provide the full G account or C contract address and network, proposed `name`, `category`, `protocol`, and `tag`, an explorer link for the exact address, and a public source controlled by the operator (official site, docs, or signed announcement) that connects that address to the name. Explain corrections to existing labels. Reviewers check the links and the address-to-name relationship manually; the validator only checks registry structure.
+Open an [Entity Label Proposal](.github/ISSUE_TEMPLATE/entity_label_proposal.yml) issue before changing `data/entities.json`, or include the same evidence in the entity review section of your PR. Provide the full G account or C contract address and network, proposed `name`, `category`, `protocol`, and any `tag`, an explorer link for the exact address, and a public source controlled by the operator (official site, docs, or signed announcement) that connects that address to the name. Explain corrections to existing labels. Reviewers check the links and the address-to-name relationship manually; the validator only checks registry structure.
 
 Use the public name supported by the evidence, not a vanity name or an inferred owner. A proposal can be rejected for an invalid or duplicate address, missing fields, unsupported category, broken or unrelated proof links, a name that the sources do not verify, or a correction without a reason. A directory label alone is not proof of control. Do not add a label while ownership is ambiguous.
 
-Keep `data/entities.json` as an address-keyed object with non-empty `name`, `category`, and `protocol` strings and a `tag` from the closed taxonomy in `data/protocol-tags.json`. Run `npm run entities:validate` before submitting. The command accepts an optional path to validate another JSON file, for example `npm run entities:validate -- path/to/entities.json`. It checks 56-character uppercase base32 G/C address shape; human review establishes address ownership and on-chain provenance.
+Keep `data/entities.json` as an address-keyed object with non-empty `name`, `category`, and `protocol` strings. If present, `tag` must come from the closed taxonomy in `data/protocol-tags.json`. Run `npm run check:entities` before submitting; it is also fast enough to use in a local pre-commit hook. The command accepts an optional path to validate another JSON file, for example `npm run check:entities -- path/to/entities.json`. Errors include the file and line of the invalid or duplicate entry. It checks 56-character uppercase base32 G/C address shape; human review establishes address ownership and on-chain provenance.
 
 ---
 
@@ -545,6 +578,7 @@ data: {"epoch":1774191600000,"generatedAt":"2026-10-22T14:40:00.000Z","keys":["a
 - **Scope:** Keep PRs small and focused. A PR that does one thing is faster to review and easier to revert.
 - **Lint:** `npm run lint` must pass with no errors.
 - **Partial-failure behavior:** Queries that feed `/api/v1/activity` are fetched in one batch, so a single failing subquery can take the whole response down. If your PR touches a query or API route, fill in the *API partial-failure behavior* section of the PR template: mark each query **required** or **optional**, and make optional ones fail soft (`runQuery(...).catch(() => [])` in `lib/hubble/activity.ts`) instead of rejecting the batch.
+- **OpenAPI error examples:** If your PR changes a public error body, status code, or partial-failure field, update the examples in [`lib/openapi/document.ts`](lib/openapi/document.ts) and the snapshot in `lib/openapi/examples.snapshot.json`. See [API](#api).
 - **Query changes:** Run `npm run test:hubble` and include the output in the PR description. If you do not have GCP access, note that clearly and ask a maintainer to verify.
 - **Fixture data:** If you add or rename response fields, update `lib/hubble/fixture.ts` to reflect the new shape.
 - **Fixture onboarding:** The dev-only onboarding panel must never render in production builds. Verify with a component test that toggles `NODE_ENV` between `development` and `production`.

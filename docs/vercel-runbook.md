@@ -24,6 +24,7 @@ BigQuery dry runs only and does not print credential material.
 | `BIGQUERY_DAILY_BYTES_BUDGET` | Local, Preview, Production | Integer (bytes) | `53687091200` (50 GB) | Soft daily ceiling for in-process BigQuery bytes billed. Exposed on `/api/health` as used/remaining. |
 | `BIGQUERY_DAILY_BUDGET_SOFT_RATIO` | Local, Preview, Production | Float (0–1] | `0.8` | Health soft-warns when used ÷ budget reaches this ratio. Core activity stays up. |
 | `BIGQUERY_DAILY_BUDGET_HARD_FAIL` | Local, Preview, Production | Boolean | `false` | When `true`, optional non-critical queries soft-fail once the daily budget is exceeded. Required KPIs still run. |
+| `BIGQUERY_CUSTOM_RANGE_SOFT_LIMIT_BYTES` | Local, Preview, Production | Positive integer (bytes) | `5368709120` (5 GiB) | Confirmation threshold for estimated activity scan bytes on ranges longer than seven days. |
 
 ### Explicit Environment Differences
 
@@ -105,6 +106,18 @@ If `GCP_SERVICE_ACCOUNT_KEY` is missing or corrupted:
 
 ### Daily BigQuery burn budget
 `GET /api/health?type=readiness` includes `checks.bytesBilled.dailyBudgetBytes`, `dailyUsedBytes`, `dailyRemainingBytes`, and `dailyBudgetStatus` (`ok` | `soft_warn` | `over`). Soft warnings degrade readiness without taking down core activity. Set `BIGQUERY_DAILY_BUDGET_HARD_FAIL=true` only when operators want optional enrichments to stop once the daily ceiling is crossed. The overview dashboard renders the same numbers as a burn line.
+
+### Public API latency SLOs
+`GET /api/health?type=readiness` includes a `latency` object when in-process route timing is enabled. Each key route reports `count`, `p50Ms`, `p95Ms`, `sloP95Ms`, and `withinSlo` from a rolling window (default 200 samples). Tracking is a cheap no-op in fixture mode (`LUMENMAP_DATA_SOURCE=fixture`) unless `LUMENMAP_LATENCY_SLO=1`. Live processes collect samples by default; set `LUMENMAP_LATENCY_SLO=0` to disable. Prometheus is not required.
+
+| Route | p95 budget |
+| --- | --- |
+| `/api/v1/activity` | 2500 ms |
+| `/api/v1/timeseries` | 2000 ms |
+| `/api/v1/flow` | 2500 ms |
+| `/api/v1/dapps` | 2000 ms |
+
+A p95 above budget sets `withinSlo` to `false` on that route. Aggregate health status stays driven by dependency checks; treat a sustained SLO miss as an operator signal to inspect BigQuery latency, cache TTL, and function logs. Optional `LUMENMAP_LATENCY_WINDOW_SIZE` (1–10000) changes the sample window.
 
 ### Data-Staleness Verification
 Hubble data updates in intraday batches on BigQuery. To verify data freshness:
