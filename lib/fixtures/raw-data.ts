@@ -91,6 +91,7 @@ const BASE_CATEGORIES: CategoryRow[] = [
   { type_string: "path_payment_strict_receive", op_count: 34_000 },
   { type_string: "path_payment_strict_send", op_count: 9_000 },
   { type_string: "create_account", op_count: 6_000 },
+  { type_string: "account_merge", op_count: 1_200 },
   { type_string: "manage_sell_offer", op_count: 90_000 },
   { type_string: "manage_buy_offer", op_count: 70_000 },
   { type_string: "create_passive_sell_offer", op_count: 5_000 },
@@ -115,6 +116,7 @@ const BASE_TRANSACTION_CATEGORIES: TransactionCategoryRow[] = [
   { type_string: "extend_footprint_ttl", txn_count: 9_500 },
   { type_string: "path_payment_strict_receive", txn_count: 8_200 },
   { type_string: "create_account", txn_count: 4_100 },
+  { type_string: "account_merge", txn_count: 900 },
   { type_string: "set_options", txn_count: 3_400 },
   { type_string: "restore_footprint", txn_count: 2_200 },
 ];
