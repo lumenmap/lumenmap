@@ -560,3 +560,12 @@ Open an issue or start a discussion on [github.com/lumenmap/lumenmap](https://gi
 ## Code of Conduct
 
 Please read and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+### Print verification
+In Chrome and Firefox preview /methodology and the dashboard at A4 and Letter.
+- Check dark backgrounds, navigation and floating controls disappear.
+- Start with a closed section and verify its content and anchor destinations print.
+- Check headings stay with content and table rows remain intact across pages.
+
+Print after loading data. Live hover states, canvas snapshots and exact pagination
+are browser dependent. Very long sections may span pages.
