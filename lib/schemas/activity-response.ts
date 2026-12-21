@@ -447,6 +447,10 @@ export const activityResponseSchema = z.object({
   assetVolumes: z.array(assetPaymentVolumeSchema).optional(),
   classicDeFi: classicDefiBreakdownsSchema.optional(),
   liquidityFlow: liquidityFlowSummarySchema.optional(),
+  accountLifecycle: z.object({
+    created: z.number().nonnegative().nullable(),
+    merged: z.number().nonnegative().nullable(),
+  }).optional(),
   fixture: z.boolean().optional(),
 });
 

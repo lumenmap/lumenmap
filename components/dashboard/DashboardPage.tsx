@@ -10,6 +10,7 @@ import { FreshnessWarning } from "@/components/dashboard/FreshnessWarning";
 import { ActivityErrorBanner } from "@/components/dashboard/ActivityErrorState";
 import { HorizonFallbackNotice } from "@/components/dashboard/HorizonFallbackBanner";
 import { KpiCards } from "@/components/dashboard/KpiCards";
+import { AccountLifecyclePanel } from "@/components/dashboard/AccountLifecyclePanel";
 import { FlowEgoSection } from "@/components/dashboard/FlowEgoSection";
 import { NetworkTreemap } from "@/components/dashboard/NetworkTreemap";
 import { FlowView } from "@/components/dashboard/FlowView";
@@ -180,6 +181,7 @@ function DashboardContent() {
       {/* KPIs - quick overview */}
       {readOnly ? null : <AddressComparisonPanel />}
       <KpiCards />
+      <AccountLifecyclePanel />
 
       {readOnly ? null : <WatchlistPanel />}
 

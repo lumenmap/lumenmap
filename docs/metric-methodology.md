@@ -64,6 +64,17 @@ explorer statistic.
 | **Excludes** | No operation type is deliberately excluded from Total Operations. A missing or delayed Hubble row is not counted. |
 | **Limitations** | This is not a transaction count: one transaction can contain multiple operations. Category mapping is a presentation grouping and can change only with a methodology version change. Subject to the common partial-period, freshness, cache, and inclusive-boundary limitations. |
 
+### Account lifecycle operations
+
+The account lifecycle panel reports operation counts (`COUNT(*)`) for the exact Hubble
+`type_string` values `create_account` and `account_merge` from the [Operations](#operations)
+query, within the selected activity period. These operation types remain in the
+Payments category for category totals. A missing subtype row is shown as
+**Unavailable**, rather than assumed to mean zero. A present row with a zero
+count is shown as zero. The figures count operations, not distinct accounts;
+they do not measure net account growth or trace merge destinations. The common
+freshness and partial-period limits apply.
+
 ### Operation categories
 
 **Methodology ID:** `operation-categories` · **Version:** `1.0.0`

@@ -458,6 +458,11 @@ describe("GET /api/activity and /api/v1/activity", () => {
     }
   });
 
+  test("carries both fixture lifecycle operation counts in the compact response", () => {
+    const body = toVisualizationResponse(getFixtureActivityData("1d"));
+    assert.deepEqual(body.accountLifecycle, { created: 6_000, merged: 1_200 });
+  });
+
   test("keeps the representative compact payload below 40% of the combined fixture", () => {
     const fixture = representativeActivityDataset();
     const combinedBytes = Buffer.byteLength(JSON.stringify(fixture));
