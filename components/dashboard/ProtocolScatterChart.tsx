@@ -1,4 +1,5 @@
 "use client";
+import { protocolColor } from "@/lib/entities/protocol-color";
 
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,14 +14,7 @@ const LEFT = 72;
 const RIGHT = 24;
 const TOP = 20;
 const BOTTOM = 54;
-const COLORS = [
-  "#7B61FF",
-  "#14B8A6",
-  "#F59E0B",
-  "#3B82F6",
-  "#EC4899",
-  "#06B6D4",
-];
+
 
 type ProtocolPoint = ProtocolHealthResponseBody["protocols"][number];
 
@@ -200,7 +194,7 @@ export function ProtocolScatterChart() {
             >
               Unique wallets
             </text>
-            {points.map((point, index) => {
+            {points.map((point) => {
               const ops = point.components.ops.value ?? 0;
               const wallets = point.components.wallets.value ?? 0;
               const volume = point.components.volume.value;
@@ -225,8 +219,8 @@ export function ProtocolScatterChart() {
                     cx={x(ops)}
                     cy={y(wallets)}
                     r={radius(point)}
-                    fill={COLORS[index % COLORS.length]}
-                    fillOpacity="0.8"
+                    fill={protocolColor(point.protocol)}
+                    fillOpacity="1"
                     stroke="transparent"
                     strokeWidth="3"
                     className="transition-colors group-hover:stroke-white group-focus-visible:stroke-white"
@@ -272,6 +266,7 @@ export function ProtocolScatterChart() {
             Axis methodology
           </a>
         </div>
+      <a href="/methodology#protocol-colors" className="text-sm underline">Protocol color key</a>
       </CardContent>
     </Card>
   );
