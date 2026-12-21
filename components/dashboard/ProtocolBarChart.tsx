@@ -1,4 +1,5 @@
 "use client";
+import { protocolColor } from "@/lib/entities/protocol-color";
 
 import { useMemo } from "react";
 import { BarChart3, HelpCircle } from "lucide-react";
@@ -9,23 +10,7 @@ import { TOP_PROTOCOLS } from "@/lib/constants";
 import { formatNumber, formatPercent } from "@/lib/utils";
 import type { ProtocolBar } from "@/lib/types";
 
-const PROTOCOL_COLORS = [
-  "#7B61FF",
-  "#14B8A6",
-  "#F59E0B",
-  "#3B82F6",
-  "#EC4899",
-  "#8B5CF6",
-  "#06B6D4",
-  "#F97316",
-  "#10B981",
-  "#EF4444",
-  "#6366F1",
-  "#84CC16",
-  "#E11D48",
-  "#0EA5E9",
-  "#A855F7",
-];
+
 
 export function ProtocolBarChart({filter = ""}: {filter?: string} = {}) {
   const { data, isLoading, isError, error } = useDashboard();
@@ -134,10 +119,10 @@ export function ProtocolBarChart({filter = ""}: {filter?: string} = {}) {
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="space-y-1">
-          {topBars.map((bar: ProtocolBar, index: number) => {
+          {topBars.map((bar: ProtocolBar) => {
             const isUnknown = bar.protocol === "Unknown";
             const color =
-              PROTOCOL_COLORS[index % PROTOCOL_COLORS.length];
+              protocolColor(bar.protocol);
 
             return (
               <div
@@ -231,6 +216,7 @@ export function ProtocolBarChart({filter = ""}: {filter?: string} = {}) {
             ) : null}
           </div>
         </div>
+      <a href="/methodology#protocol-colors" className="text-sm underline">Protocol color key</a>
       </CardContent>
     </Card>
   );

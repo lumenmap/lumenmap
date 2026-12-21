@@ -53,6 +53,9 @@ export default function MethodologyPage() {
         <h1 className="text-3xl font-semibold tracking-tight text-white">
           Metric methodology
         </h1>
+        <p id="protocol-colors">Protocol colors use fixed tokens for known names.
+          Other names are trimmed, lowercased and hashed with FNV-1a into an eight-color palette.
+          Colors can repeat. Use the adjacent protocol names to identify each series.</p>
         <p className="text-sm leading-relaxed text-zinc-400">
           Canonical counting rules for LumenMap metrics. These definitions are
           descriptive of how the product measures activity; they are not
