@@ -341,6 +341,10 @@ const assetPaymentVolumeSchema = z.object({
     .string()
     .refine((value) => Number.isFinite(Number(value)) && Number(value) >= 0),
   opCount: z.number().int().nonnegative(),
+  issuerFlags: z.object({
+    authRequired: z.boolean().optional(),
+    clawbackEnabled: z.boolean().optional(),
+  }).optional(),
 });
 
 const protocolBarSchema = z.object({

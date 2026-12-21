@@ -13,6 +13,7 @@ export type LeaderboardRow = {
   volume: number;
   opCount: number;
   share: number;
+  issuerFlags: { authRequired: boolean | null; clawbackEnabled: boolean | null } | null;
 };
 
 export type LeaderboardResult =
@@ -25,7 +26,16 @@ type InputRow = {
   asset?: { type?: string; code?: string; issuer?: string };
   amount?: unknown;
   opCount?: unknown;
+  issuerFlags?: { authRequired?: unknown; clawbackEnabled?: unknown };
 };
+
+function issuerFlagsOf(flags: InputRow["issuerFlags"]): LeaderboardRow["issuerFlags"] {
+  const authRequired = typeof flags?.authRequired === "boolean" ? flags.authRequired : null;
+  const clawbackEnabled = typeof flags?.clawbackEnabled === "boolean" ? flags.clawbackEnabled : null;
+  return authRequired === null && clawbackEnabled === null
+    ? null
+    : { authRequired, clawbackEnabled };
+}
 
 function kindOf(type: string, issuer: string | undefined): LeaderboardKind | null {
   if (type === "native") return "native";
@@ -76,6 +86,7 @@ export function rankAssetVolumes(input: unknown): LeaderboardResult {
       issuer: kind === "native" ? null : (row.asset?.issuer ?? null),
       volume,
       opCount,
+      issuerFlags: kind === "classic" ? issuerFlagsOf(row.issuerFlags) : null,
     });
   }
   if (parsed.length === 0) {

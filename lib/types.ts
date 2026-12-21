@@ -290,6 +290,8 @@ export interface AssetPaymentVolumeRow {
   asset: AssetIdentity;
   amount: string;
   opCount: number;
+  /** Optional snapshot of the classic issuer account flags, not holder trustline flags. */
+  issuerFlags?: { authRequired?: boolean; clawbackEnabled?: boolean };
 }
 
 export interface LiquidityFlowSubtypeShare {

@@ -46,6 +46,22 @@ describe("activity response schema", () => {
     assert.equal(validated.metricProvenance.operation_count.metric, "operation_count");
   });
 
+  it("preserves optional issuer flags on asset volume rows", () => {
+    const fixture = cloneValidFixture();
+    fixture.assetVolumes = [
+      {
+        asset: { type: "issued", code: "USD", issuer: "GISSUER" },
+        amount: "12",
+        opCount: 2,
+        issuerFlags: { authRequired: true, clawbackEnabled: false },
+      },
+    ];
+    assert.deepEqual(validateActivityResponse(fixture).assetVolumes?.[0].issuerFlags, {
+      authRequired: true,
+      clawbackEnabled: false,
+    });
+  });
+
   it("accepts unavailable destination KPI shapes", () => {
     const nullMetric = cloneValidFixture();
     nullMetric.kpis.activeDestinationAccounts = null;

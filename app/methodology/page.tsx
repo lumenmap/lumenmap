@@ -191,6 +191,27 @@ export default function MethodologyPage() {
           </section>
         ))}
 
+        <section id="asset-issuer-flags" className="scroll-mt-24 space-y-3 rounded-xl border border-white/10 bg-black/20 p-5">
+          <h2 className="text-xl font-semibold text-white">Asset issuer flags</h2>
+          <p className="text-sm text-zinc-300">
+            The asset leaderboard shows Auth required and Clawback badges only for
+            enabled flags supplied with a classic issued asset row. Auth required
+            means the issuer must authorize a trustline before it can hold the
+            asset. Clawback means the issuer enabled clawback for newly created
+            holdings; an individual trustline or contract balance may have a
+            different clawback state.
+          </p>
+          <p className="text-sm text-zinc-300">
+            These are issuer account flags, corresponding to Horizon account
+            fields <code>flags.auth_required</code> and <code>flags.auth_clawback_enabled</code>.
+            The current Hubble payment-volume query supplies no issuer flag
+            snapshot, so live rows without flag metadata show no badge. Fixture
+            rows demonstrate the optional field. A missing flag is unknown,
+            not proof that it is disabled. Flags are not a historical snapshot
+            for the selected payment period and do not audit holder balances.
+          </p>
+        </section>
+
         {(() => {
           const section = METHODOLOGY_SECTIONS.find(
             (entry) =>
