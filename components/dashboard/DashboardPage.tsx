@@ -37,6 +37,8 @@ import { WatchlistPanel } from "@/components/dashboard/WatchlistPanel";
 import { SnapshotBanner } from "@/components/dashboard/SnapshotBanner";
 import { SnapshotShareControls } from "@/components/dashboard/SnapshotShareControls";
 import { NetworkSelector } from "@/components/dashboard/NetworkSelector";
+import { NetworkBanner } from "@/components/dashboard/NetworkBanner";
+import { NetworkNoticeToast } from "@/components/dashboard/NetworkNoticeToast";
 import { KeyboardShortcuts } from "@/components/dashboard/KeyboardShortcuts";
 import { AnomalyBanner } from "@/components/dashboard/AnomalyBanner";
 import { WhatChangedCard } from "@/components/dashboard/WhatChangedCard";
@@ -107,6 +109,9 @@ function DashboardContent() {
   const metricSupported = isMetricSupportedOnNetwork(metric, network);
 
   return (
+    <>
+    <NetworkBanner />
+    <NetworkNoticeToast />
     <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-1 flex-col gap-6 overflow-x-hidden px-3 py-6 sm:px-6 lg:px-8">
       {/* Compact header */}
       <header className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -268,6 +273,7 @@ function DashboardContent() {
         {" · "}definitions on each KPI
       </p>
     </div>
+    </>
   );
 }
 
