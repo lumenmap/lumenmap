@@ -3,21 +3,19 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-const protocolTags = JSON.parse(readFileSync(new URL("../data/protocol-tags.json", import.meta.url), "utf8"));
-
-const CATEGORIES = new Set(["defi", "exchange", "wallet", "anchor", "issuer", "other"]);
-const TAGS = new Set(Object.keys(protocolTags));
-const ADDRESS = /^[GC][A-Z2-7]{55}$/;
+import { categories, entityRegistrySchema, tags } from "../lib/schemas/entities.mjs";
 
 // JSON.parse keeps only the last value of a duplicate key. Scan the already parsed
 // source so duplicate top-level addresses cannot be silently overwritten.
 function duplicateAddresses(source) {
   const stack = [];
-  const seen = new Set();
-  const duplicates = new Set();
+  const keyLines = new Map();
+  const duplicates = [];
+  let line = 1;
 
   for (let i = 0; i < source.length; i++) {
     const char = source[i];
+    if (char === "\n") line++;
     if (char === '"') {
       let end = i + 1;
       while (end < source.length) {
@@ -34,8 +32,8 @@ function duplicateAddresses(source) {
         let next = end + 1;
         while (/\s/.test(source[next] ?? "")) next++;
         if (source[next] === ":") {
-          if (seen.has(key)) duplicates.add(key);
-          seen.add(key);
+          if (keyLines.has(key)) duplicates.push({ address: key, line, firstLine: keyLines.get(key) });
+          keyLines.set(key, line);
         }
       }
       i = end;
@@ -46,7 +44,19 @@ function duplicateAddresses(source) {
     }
   }
 
-  return duplicates;
+  return { keyLines, duplicates };
+}
+
+function issueMessage(issue) {
+  const field = issue.path[1];
+  if (issue.code === "invalid_format") {
+    return "address must be a 56-character G account or C contract ID using uppercase base32";
+  }
+  if (issue.path.length === 1) return "entity must be an object";
+  if (field === "category") return `category must be one of ${categories.join(", ")}`;
+  if (field === "tag") return `tag must be one of ${tags.join(", ")}`;
+  if (["name", "protocol"].includes(field)) return `${field} must be a non-empty string`;
+  return issue.message;
 }
 
 export function validateEntities(source) {
@@ -54,36 +64,25 @@ export function validateEntities(source) {
   try {
     registry = JSON.parse(source);
   } catch (error) {
-    return [`Invalid JSON: ${error.message}`];
+    const line = /line (\d+)/.exec(error.message)?.[1] ?? "1";
+    return [`${line}: Invalid JSON: ${error.message}`];
   }
 
   if (registry === null || typeof registry !== "object" || Array.isArray(registry)) {
-    return ["Registry must be an object keyed by Stellar addresses"];
+    return ["1: Registry must be an object keyed by Stellar addresses"];
   }
 
+  const { keyLines, duplicates } = duplicateAddresses(source);
   const errors = [];
-  for (const address of duplicateAddresses(source)) {
-    errors.push(`Duplicate address: ${address}`);
+  for (const { address, line, firstLine } of duplicates) {
+    errors.push(`${line}: ${address}: Duplicate address (first defined on line ${firstLine})`);
   }
 
-  for (const [address, entity] of Object.entries(registry)) {
-    if (!ADDRESS.test(address)) {
-      errors.push(`${address}: address must be a 56-character G account or C contract ID using uppercase base32`);
-    }
-    if (entity === null || typeof entity !== "object" || Array.isArray(entity)) {
-      errors.push(`${address}: entity must be an object`);
-      continue;
-    }
-    for (const field of ["name", "category", "protocol"]) {
-      if (typeof entity[field] !== "string" || !entity[field].trim()) {
-        errors.push(`${address}: ${field} must be a non-empty string`);
-      }
-    }
-    if (typeof entity.category === "string" && entity.category.trim() && !CATEGORIES.has(entity.category)) {
-      errors.push(`${address}: category must be one of ${[...CATEGORIES].join(", ")}`);
-    }
-    if (typeof entity.tag !== "string" || !TAGS.has(entity.tag)) {
-      errors.push(`${address}: tag must be one of ${[...TAGS].join(", ")}`);
+  const result = entityRegistrySchema.safeParse(registry);
+  if (!result.success) {
+    for (const issue of result.error.issues) {
+      const address = String(issue.path[0]);
+      errors.push(`${keyLines.get(address) ?? 1}: ${address}: ${issueMessage(issue)}`);
     }
   }
 
@@ -95,7 +94,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   try {
     const errors = validateEntities(readFileSync(file, "utf8"));
     if (errors.length) {
-      console.error(`${file}: ${errors.length} validation error(s):\n${errors.map((error) => `- ${error}`).join("\n")}`);
+      console.error(`${errors.length} validation error(s):\n${errors.map((error) => `${file}:${error}`).join("\n")}`);
       process.exitCode = 1;
     } else {
       console.log(`${file}: entity registry is valid`);

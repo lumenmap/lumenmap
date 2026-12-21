@@ -36,6 +36,7 @@
     "test:coverage": "node scripts/test-coverage-calculation.mjs",
     "test:unit": "vitest run",
     "entities:validate": "node scripts/validate-entities.mjs",
+    "check:entities": "npm run entities:validate",
     "test:entities": "node --test scripts/validate-entities.test.mjs",
     "test:fixtures": "npx tsx scripts/verify-fixture-mode.ts",
     "test:e2e:flow": "FLOW_FIXTURE_MODE=1 playwright test e2e/flow.spec.ts",

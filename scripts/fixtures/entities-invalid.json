@@ -6,7 +6,8 @@
     "tag": "unknown"
   },
   "GINVALID": {
-    "name": "Vanity Name",
-    "category": "unknown"
+    "name": "",
+    "category": "unknown",
+    "tag": "unknown"
   }
 }
