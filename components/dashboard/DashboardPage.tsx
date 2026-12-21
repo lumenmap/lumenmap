@@ -101,7 +101,10 @@ function AnomalyBannerHost() {
   return <AnomalyBanner findings={findings} />;
 }
 
+import { FilterPresets } from "./FilterPresets";
+
 function DashboardContent() {
+  const [filters,setFilters] = useState({category:"",protocol:""});
   const { selectedNode, network, metric, setMetric, readOnly, snapshot } =
     useDashboard();
   const metricSupported = isMetricSupportedOnNetwork(metric, network);
@@ -180,6 +183,7 @@ function DashboardContent() {
       {/* KPIs - quick overview */}
       {readOnly ? null : <AddressComparisonPanel />}
       <KpiCards />
+      {!readOnly && <FilterPresets filters={filters} change={setFilters} />}
 
       {readOnly ? null : <WatchlistPanel />}
 
@@ -212,7 +216,7 @@ function DashboardContent() {
               <div className="flex flex-col gap-6">
                 <AssetVolumePanel />
                 <AssetLeaderboard />
-                <CategoryShareChart />
+                <CategoryShareChart filter={filters.category} />
                 <ClassicDefiActivity />
                 <ClaimableVelocityChart />
               </div>
@@ -223,8 +227,8 @@ function DashboardContent() {
             label: "Activity Analysis",
             content: (
               <div className="flex flex-col gap-6">
-                <ProtocolScatterChart />
-                <ProtocolBarChart />
+                <ProtocolScatterChart filter={filters.protocol} />
+                <ProtocolBarChart filter={filters.protocol} />
                 <ActivityHeatmap />
                 <TimeSeriesChart />
                 <NetworkFeePressurePanel />

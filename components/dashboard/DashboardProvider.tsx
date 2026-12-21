@@ -1,4 +1,5 @@
 "use client";
+import { validId } from "@/lib/filter-presets";
 
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -381,6 +382,12 @@ export function DashboardProvider({
       const params = new URLSearchParams(next);
       params.set("view", "flow");
       next = `?${params.toString()}`;
+    }
+    const preset = new URLSearchParams(window.location.search).get("preset");
+    if (preset && validId.test(preset)) {
+      const params = new URLSearchParams(next);
+      params.set("preset",preset);
+      next = "?" + params.toString();
     }
     if (next !== window.location.search) {
       window.history.replaceState(

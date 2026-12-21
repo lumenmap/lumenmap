@@ -37,7 +37,7 @@ async function fetchProtocolHealth(
   return response.json() as Promise<ProtocolHealthResponseBody>;
 }
 
-export function ProtocolScatterChart() {
+export function ProtocolScatterChart({filter = ""}: {filter?: string} = {}) {
   const { period, network } = useDashboard();
   const query = useQuery({
     queryKey: ["protocol-health", period, network],
@@ -73,7 +73,7 @@ export function ProtocolScatterChart() {
     );
   }
 
-  const protocols = query.data.protocols.slice(0, query.data.displayLimit);
+  const protocols = query.data.protocols.filter(p=>!filter || p.protocol===filter).slice(0, query.data.displayLimit);
   const points = protocols.filter(
     (protocol) =>
       protocol.components.ops.status === "available" &&

@@ -100,6 +100,7 @@ function CategoryShareTooltip({
             return null;
           }
           const meta = legendById.get(id);
+          if (!meta) return null;
           return (
             <li key={id} className="flex items-center justify-between gap-4">
               <span className="inline-flex items-center gap-2 text-zinc-300">
@@ -122,7 +123,7 @@ function CategoryShareTooltip({
   );
 }
 
-export function CategoryShareChart() {
+export function CategoryShareChart({filter = ""}: {filter?: string} = {}) {
   const { period, isError: activityError } = useDashboard();
   const [mode, setMode] = useState<CategoryShareMode>("percentage");
 
@@ -138,10 +139,11 @@ export function CategoryShareChart() {
   const legendById = useMemo(() => {
     const map = new Map<CategoryId, { label: string; color: string }>();
     for (const item of query.data?.legend ?? []) {
+      if (filter && item.id !== filter) continue;
       map.set(item.id, { label: item.label, color: item.color });
     }
     return map;
-  }, [query.data?.legend]);
+  }, [query.data?.legend,filter]);
 
   const chartData = useMemo(() => {
     if (!query.data) {
@@ -236,7 +238,7 @@ export function CategoryShareChart() {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap gap-2">
-          {query.data.legend.map((item) => (
+          {query.data.legend.filter(item=>!filter || item.id===filter).map((item) => (
             <span
               key={item.id}
               className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-zinc-300"
@@ -282,7 +284,7 @@ export function CategoryShareChart() {
                   <CategoryShareTooltip mode={mode} legendById={legendById} />
                 }
               />
-              {CATEGORY_IDS.map((id) => {
+              {CATEGORY_IDS.filter(id=>!filter || id===filter).map((id) => {
                 const meta = legendById.get(id);
                 return (
                   <Area
