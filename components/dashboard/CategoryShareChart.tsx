@@ -25,7 +25,7 @@ import type { CategoryShareResponse } from "@/lib/hubble/category-share";
 import { formatNumber, formatPercent } from "@/lib/utils";
 import { getErrorCopy } from "@/lib/error-copy";
 
-async function fetchCategoryShare(
+export async function fetchCategoryShare(
   period: string,
 ): Promise<CategoryShareResponse> {
   const response = await fetch(`/api/category-share?period=${period}`);

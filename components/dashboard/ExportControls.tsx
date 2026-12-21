@@ -1,4 +1,16 @@
 "use client";
+import { useQuery } from "@tanstack/react-query";
+import { fetchCategoryShare } from "./CategoryShareChart";
+import { kpiCsv, shareCsv } from "@/lib/charts/csv";
+
+function downloadCsv(filename: string, csv: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob(["\uFEFF", csv], {type:"text/csv;charset=utf-8"}));
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 
 import { useId, useRef, useState } from "react";
 import { Copy, Download } from "lucide-react";
@@ -27,6 +39,8 @@ type CopyMarkdownStatus = "idle" | "copied" | "failed";
 
 export function ExportControls({ svgRef }: ExportControlsProps) {
   const { data, period, treemapView, isLoading, isFetching } = useDashboard();
+  const series = useQuery({queryKey:["category-share",period],queryFn:()=>fetchCategoryShare(period),staleTime:60000});
+  const slug = period.replace(/[^a-z0-9-]/gi,"-");
   const [exportAsLight, setExportAsLight] = useState(false);
   const [copyStatus, setCopyStatus] = useState<CopyMarkdownStatus>("idle");
   const copyResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -191,6 +205,10 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      <Button type="button" disabled={!data || data.period !== period || isFetching}
+        onClick={()=>data && downloadCsv("kpis-"+slug+".csv",kpiCsv(data))}>Download KPIs CSV</Button>
+      <Button type="button" disabled={series.isError || series.isFetching || !series.data?.buckets.length || series.data.period !== period}
+        onClick={()=>series.data && downloadCsv("category-share-"+slug+".csv",shareCsv(series.data))}>Download category share CSV</Button>
       <label
         htmlFor={lightToggleId}
         className="flex items-center gap-1.5 text-xs text-zinc-400"
