@@ -13,6 +13,7 @@ import {
 import { getDailyBudgetSnapshot } from "@/lib/hubble/bytes-budget";
 import { getAllEntities } from "@/lib/entities/registry";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { getLatencySloHealth } from "@/lib/telemetry/latency-slo";
 import { withApiTrace } from "@/lib/telemetry/tracing";
 import {
   buildHorizonFallbackReport,
@@ -298,12 +299,14 @@ async function handleHealthRequest(request: Request) {
     hubbleStatus: bq.status,
     horizonSample: readHorizonMock(),
   });
+  const latency = getLatencySloHealth();
 
   return NextResponse.json(
     {
       status: aggregateStatus,
       timestamp: new Date().toISOString(),
       fallback,
+      ...(latency ? { latency } : {}),
       checks: {
         bigquery: {
           status: bq.status,
