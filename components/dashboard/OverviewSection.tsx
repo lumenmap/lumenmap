@@ -15,12 +15,17 @@ import { FreshnessWarning } from "@/components/dashboard/FreshnessWarning";
 import { BudgetBurnLine } from "@/components/dashboard/BudgetBurnLine";
 import { isMetricSupportedOnNetwork, unsupportedMetricMessage } from "@/lib/network";
 import { ChartDeepLink } from "@/components/dashboard/ChartDeepLink";
+import { NetworkBanner } from "@/components/dashboard/NetworkBanner";
+import { NetworkNoticeToast } from "@/components/dashboard/NetworkNoticeToast";
 
 export function OverviewSection() {
   const { network, metric, setMetric } = useDashboard();
   const metricSupported = isMetricSupportedOnNetwork(metric, network);
 
   return (
+    <>
+    <NetworkBanner />
+    <NetworkNoticeToast />
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-3 py-6 sm:px-6 lg:px-8">
       <header className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0 space-y-3">
@@ -57,5 +62,6 @@ export function OverviewSection() {
       <ChartDeepLink id="liquidity-routing-chart" label="liquidity routing"><LiquidityFlowPanel /></ChartDeepLink>
       <ChartDeepLink id="category-share-chart" label="category share"><CategoryShareChart /></ChartDeepLink>
     </div>
+    </>
   );
 }
