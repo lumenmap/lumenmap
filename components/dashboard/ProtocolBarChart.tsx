@@ -27,7 +27,7 @@ const PROTOCOL_COLORS = [
   "#A855F7",
 ];
 
-export function ProtocolBarChart() {
+export function ProtocolBarChart({filter = ""}: {filter?: string} = {}) {
   const { data, isLoading, isError, error } = useDashboard();
 
   const { topBars, otherAgg, maxValue, coverage, totalOps, unknownCount, otherCount } =
@@ -44,7 +44,7 @@ export function ProtocolBarChart() {
         };
       }
 
-      const bars = data.protocols.bars;
+      const bars = data.protocols.bars.filter(b=>!filter || b.protocol===filter);
       const top = bars.slice(0, TOP_PROTOCOLS);
       const rest = bars.slice(TOP_PROTOCOLS);
 
@@ -66,7 +66,7 @@ export function ProtocolBarChart() {
         unknownCount: data.protocols.unknownCount,
         otherCount: rest.length,
       };
-    }, [data]);
+    }, [data,filter]);
 
   const barWidth = (value: number) =>
     maxValue > 0 ? `${(value / maxValue) * 100}%` : "0%";
