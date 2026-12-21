@@ -3,6 +3,14 @@ import type { DashboardMetricId, Period, TreemapNode } from "@/lib/types";
 import type { ChartViewId, TreemapViewId } from "@/lib/constants";
 import { CHART_VIEWS, TREEMAP_VIEWS } from "@/lib/constants";
 import { parseNetworkSearchParam } from "@/lib/network";
+import {
+  KPI_PINS_URL_PARAM,
+  fallbackKpiPins,
+  isDefaultKpiPins,
+  parseKpiPins,
+  serializeKpiPinsParam,
+  type KpiPinId,
+} from "@/lib/kpi-pins";
 
 const METRIC_IDS: DashboardMetricId[] = [
   "ops",
@@ -101,6 +109,11 @@ export type DashboardUrlState = {
    * `diff=1`; absent means the overlay is off.
    */
   treemapDiff?: boolean;
+  /**
+   * Optional pinned KPI strip (issue #562). Encoded as `kpis=ops,tx,...`.
+   * Absent means the dashboard uses localStorage or the default strip.
+   */
+  kpiPins?: KpiPinId[];
 };
 
 export function parseDashboardUrlSearch(
@@ -146,6 +159,11 @@ export function parseDashboardUrlSearch(
     next.treemapDiff = true;
   }
 
+  if (params.has(KPI_PINS_URL_PARAM)) {
+    const pins = parseKpiPins(params.get(KPI_PINS_URL_PARAM) ?? "");
+    next.kpiPins = fallbackKpiPins(pins);
+  }
+
   return next;
 }
 
@@ -166,6 +184,7 @@ export function writeDashboardUrlSearch(input: {
   chartView?: ChartViewId;
   searchQuery?: string;
   treemapDiff?: boolean;
+  kpiPins?: KpiPinId[] | null;
 }): string {
   const params = new URLSearchParams(
     (input.currentSearch ?? "").replace(/^\?/, ""),
@@ -197,6 +216,18 @@ export function writeDashboardUrlSearch(input: {
 
   if (input.treemapDiff) params.set("diff", "1");
   else params.delete("diff");
+
+  if (input.kpiPins !== undefined) {
+    if (
+      !input.kpiPins ||
+      input.kpiPins.length === 0 ||
+      isDefaultKpiPins(input.kpiPins)
+    ) {
+      params.delete(KPI_PINS_URL_PARAM);
+    } else {
+      params.set(KPI_PINS_URL_PARAM, serializeKpiPinsParam(input.kpiPins));
+    }
+  }
 
   const query = params.toString();
   return query ? `?${query}` : "";

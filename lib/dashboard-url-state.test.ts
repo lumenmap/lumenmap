@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { TreemapNode } from "@/lib/types";
+import { DEFAULT_KPI_PINS } from "./kpi-pins";
 import {
   decodeDrillPathParam,
   encodeDrillPath,
@@ -261,5 +262,32 @@ describe("dashboard URL state", () => {
       treemapDiff: false,
     });
     assert.doesNotMatch(search, /diff=/);
+  });
+
+  it("parses and writes the optional pinned KPI strip flag", () => {
+    const parsed = parseDashboardUrlSearch("?period=7d&kpis=ops,tx,volume");
+    assert.deepEqual(parsed.kpiPins, ["ops", "tx", "volume"]);
+
+    const invalid = parseDashboardUrlSearch("?kpis=nope,also-bad");
+    assert.deepEqual(invalid.kpiPins, [...DEFAULT_KPI_PINS]);
+
+    const written = writeDashboardUrlSearch({
+      period: "7d",
+      metric: "ops",
+      view: "events",
+      path: [],
+      kpiPins: ["ops", "volume"],
+    });
+    assert.match(written, /kpis=ops(%2C|,)volume/);
+
+    const cleared = writeDashboardUrlSearch({
+      period: "7d",
+      metric: "ops",
+      view: "events",
+      path: [],
+      currentSearch: written,
+      kpiPins: [...DEFAULT_KPI_PINS],
+    });
+    assert.equal(parseDashboardUrlSearch(cleared).kpiPins, undefined);
   });
 });
