@@ -1,14 +1,11 @@
 import type { ActivityResponseMetadata } from "@/lib/types";
-
-function minutesAgo(m: number): string {
-  return new Date(Date.now() - m * 60_000).toISOString();
-}
+import { FRESHNESS_FIXTURE_NOW, isoMinutesBeforeClock } from "./clock";
 
 export const freshMetadata: Pick<
   ActivityResponseMetadata,
   "sourceTimestamp" | "isPeriodComplete"
 > = {
-  sourceTimestamp: minutesAgo(5),
+  sourceTimestamp: isoMinutesBeforeClock(5, Date.parse(FRESHNESS_FIXTURE_NOW)),
   isPeriodComplete: true,
 };
 
@@ -16,7 +13,7 @@ export const delayedMetadata: Pick<
   ActivityResponseMetadata,
   "sourceTimestamp" | "isPeriodComplete"
 > = {
-  sourceTimestamp: minutesAgo(185),
+  sourceTimestamp: isoMinutesBeforeClock(185, Date.parse(FRESHNESS_FIXTURE_NOW)),
   isPeriodComplete: true,
 };
 
@@ -24,7 +21,7 @@ export const cachedMetadata: Pick<
   ActivityResponseMetadata,
   "sourceTimestamp" | "isPeriodComplete"
 > = {
-  sourceTimestamp: minutesAgo(185),
+  sourceTimestamp: isoMinutesBeforeClock(185, Date.parse(FRESHNESS_FIXTURE_NOW)),
   isPeriodComplete: true,
 };
 
