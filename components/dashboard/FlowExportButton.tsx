@@ -68,6 +68,8 @@ export function FlowExportButton({
           : "Export current Flow graph edges as CSV"
       }
       aria-label="Export Flow edges as CSV"
+      data-testid="dashboard-export-flow"
+      aria-keyshortcuts="e"
     >
       <Download className="h-3.5 w-3.5" aria-hidden="true" />
       Export CSV

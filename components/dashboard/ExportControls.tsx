@@ -221,6 +221,8 @@ export function ExportControls({ svgRef }: ExportControlsProps) {
         onClick={handleExportCsv}
         className="gap-1.5 text-xs"
         title="Export structured data rows as CSV with metadata"
+        data-testid="dashboard-export-csv"
+        aria-keyshortcuts="e"
       >
         <Download className="h-3.5 w-3.5" />
         Export CSV

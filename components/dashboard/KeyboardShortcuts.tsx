@@ -7,10 +7,13 @@ import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/components/dashboard/DashboardProvider";
 import { PERIOD_OPTIONS } from "@/lib/periods";
 import {
+  EXPORT_CSV_SELECTOR,
+  FLOW_EXPORT_SELECTOR,
   SEARCH_INPUT_SELECTOR,
   SHORTCUT_GROUPS,
   SHORTCUT_KEYS,
   formatKeyToken,
+  hasBrowserModifier,
   isEditableTarget,
 } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
@@ -26,6 +29,18 @@ const FOCUSABLE_SELECTOR = [
 
 const KBD_CLASS =
   "rounded-md border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-[11px] leading-4 text-zinc-200";
+
+function clickExportControl() {
+  const csv = document.querySelector<HTMLButtonElement>(EXPORT_CSV_SELECTOR);
+  if (csv && !csv.disabled) {
+    csv.click();
+    return;
+  }
+  const flow = document.querySelector<HTMLButtonElement>(FLOW_EXPORT_SELECTOR);
+  if (flow && !flow.disabled) {
+    flow.click();
+  }
+}
 
 function ShortcutKeys({ keys }: { keys: string[] }) {
   return (
@@ -58,7 +73,11 @@ export function KeyboardShortcuts() {
   // fields, are ignored here.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || isEditableTarget(event.target)) {
+      if (
+        event.defaultPrevented ||
+        isEditableTarget(event.target) ||
+        hasBrowserModifier(event)
+      ) {
         return;
       }
 
@@ -103,6 +122,14 @@ export function KeyboardShortcuts() {
           setPeriod(PERIOD_OPTIONS[nextIndex].value);
           return;
         }
+        case SHORTCUT_KEYS.export:
+        case "E":
+          if (event.repeat) {
+            return;
+          }
+          event.preventDefault();
+          clickExportControl();
+          return;
         case SHORTCUT_KEYS.escape:
           if (selectedNode) {
             event.preventDefault();
@@ -195,7 +222,7 @@ export function KeyboardShortcuts() {
         aria-controls={open ? dialogId : undefined}
         title="Keyboard shortcuts (?)"
         onClick={() => setOpen(true)}
-        className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900/80 text-zinc-400 transition-colors hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stellar"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900/80 text-zinc-400 transition-colors motion-reduce:transition-none hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stellar"
       >
         <Keyboard className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -203,7 +230,7 @@ export function KeyboardShortcuts() {
       {open
         ? createPortal(
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+              className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm motion-reduce:backdrop-blur-none sm:items-center"
               onMouseDown={(event) => {
                 if (event.target === event.currentTarget) {
                   setOpen(false);
@@ -232,10 +259,18 @@ export function KeyboardShortcuts() {
                       id={descriptionId}
                       className="text-xs leading-relaxed text-zinc-400"
                     >
-                      Use <kbd className={KBD_CLASS}>Tab</kbd> and{" "}
+                      Read-only list of dashboard shortcuts. Use{" "}
+                      <kbd className={KBD_CLASS}>Tab</kbd> and{" "}
                       <kbd className={KBD_CLASS}>Shift+Tab</kbd> to move
                       between actions, and <kbd className={KBD_CLASS}>Esc</kbd>{" "}
-                      to close this dialog.
+                      to close this dialog. The same list is on the{" "}
+                      <a
+                        href="/methodology#keyboard-shortcuts"
+                        className="text-stellar-light underline-offset-2 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stellar rounded-sm"
+                      >
+                        methodology help
+                      </a>{" "}
+                      page.
                     </p>
                   </div>
                   <Button
@@ -248,7 +283,10 @@ export function KeyboardShortcuts() {
                   </Button>
                 </div>
 
-                <div className="mt-5 space-y-5">
+                <div
+                  className="mt-5 space-y-5"
+                  data-testid="shortcut-cheat-sheet-list"
+                >
                   {SHORTCUT_GROUPS.map((group, index) => (
                     <section
                       key={group.id}
@@ -268,7 +306,7 @@ export function KeyboardShortcuts() {
                         {group.shortcuts.map((shortcut) => (
                           <li
                             key={`${group.id}-${shortcut.label}`}
-                            className="flex items-start justify-between gap-4 rounded-md px-1 py-1"
+                            className="flex items-start justify-between gap-4 rounded-md px-1 py-1 max-sm:flex-col max-sm:items-stretch"
                           >
                             <span className="min-w-0">
                               <span className="block text-sm text-zinc-200">
