@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { AppProviders } from "@/components/providers";
+import { AppProviders, PageLandmark } from "@/components/providers";
 import { IncidentBannerHost } from "@/components/IncidentBannerHost";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { ChartDeepLinkRestorer } from "@/components/dashboard/ChartDeepLink";
@@ -44,7 +44,7 @@ export default function RootLayout({
           <ServiceWorkerRegister />
           <ChartDeepLinkRestorer />
           <IncidentBannerHost />
-          <main className="min-h-screen">{children}</main>
+          <PageLandmark>{children}</PageLandmark>
         </AppProviders>
       </body>
     </html>
