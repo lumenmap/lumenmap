@@ -1,3 +1,4 @@
+import { Glossary } from "@/components/metrics/Glossary";
 import Link from "next/link";
 import {
   METHODOLOGY_SECTIONS,
@@ -71,6 +72,7 @@ export default function MethodologyPage() {
 
       <nav aria-label="Methodology sections" className="rounded-xl border border-white/10 bg-white/5 p-4">
         <ul className="flex flex-col gap-2 text-sm">
+          <li><a className="underline" href="#glossary">Stellar research glossary</a></li>
           {METHODOLOGY_SECTIONS.map((section) => (
             <li key={section.id}>
               <a
@@ -649,6 +651,7 @@ export default function MethodologyPage() {
           </div>
         </section>
       </div>
+      <Glossary />
     </div>
   );
 }
