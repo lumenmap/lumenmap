@@ -114,6 +114,9 @@ function DashboardContent() {
 
   return (
     <>
+    <a href="#dashboard-content" className="fixed -top-24 left-3 z-[100] rounded bg-white px-4 py-2 text-black focus:top-3">
+      Skip to main content
+    </a>
     <NetworkBanner />
     <NetworkNoticeToast />
     <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-1 flex-col gap-6 overflow-x-hidden px-3 py-6 sm:px-6 lg:px-8">
@@ -196,6 +199,7 @@ function DashboardContent() {
 
       <ProtocolHealthScorecards />
 
+      <main id="dashboard-content" tabIndex={-1} aria-label="Network visualization" className="flex flex-col gap-6 focus-visible:outline-2 focus-visible:outline-white">
       {/* Primary visualization */}
       <div
         className={`grid min-w-0 grid-cols-1 gap-6 transition-all duration-300 motion-reduce:transition-none ${
@@ -268,7 +272,9 @@ function DashboardContent() {
       />
       )}
 
-      {/* Methodology link */}
+      </main>
+      <footer>
+      <nav aria-label="Dashboard resources">
       <p className="text-center text-xs text-zinc-500">
         <a
           href="/methodology"
@@ -278,6 +284,8 @@ function DashboardContent() {
         </a>
         {" · "}definitions on each KPI
       </p>
+      </nav>
+      </footer>
     </div>
     </>
   );
