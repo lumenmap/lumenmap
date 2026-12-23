@@ -87,6 +87,9 @@ export function MetricInfo({ metric, className }: MetricInfoProps) {
           >
             Methodology: {metric.methodologySection.replaceAll("-", " ")}
           </a>
+          <a className="mt-2 block text-xs underline" href="/methodology#glossary">
+            Stellar research glossary
+          </a>
         </div>
       ) : null}
     </div>
