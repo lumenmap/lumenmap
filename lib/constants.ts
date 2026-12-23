@@ -124,3 +124,15 @@ export const CHART_VIEWS = [
 export type ChartViewId = (typeof CHART_VIEWS)[number]["id"];
 
 export const TOP_PROTOCOLS = 15;
+
+/** Dark fills for white tile labels, keyed identically to the category legend. */
+export const CONTRAST_COLORS: Record<string, string> = {
+  soroban: "#402070",
+  payments: "#00483f",
+  dex: "#683700",
+  liquidity_pools: "#123c70",
+  claimable_balances: "#66203e",
+  trustlines: "#384608",
+  account: "#493240",
+  other: "#242935",
+};

@@ -143,7 +143,7 @@ function payloadMatchesNetwork(
 async function fetchActivity(
   period: Period,
   network: DashboardNetworkId,
-  window: ActivityWindow = "current",
+  activityWindow: ActivityWindow = "current",
 ): Promise<ActivityVisualizationResponse> {
   const params = new URLSearchParams({ period });
   if (network !== "mainnet") params.set("network", network);
