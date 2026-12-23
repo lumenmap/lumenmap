@@ -1,5 +1,6 @@
 "use client";
 
+import { CONTRAST_COLORS } from "@/lib/constants";
 import {
   useCallback,
   useEffect,
@@ -48,6 +49,7 @@ export interface TreemapTileDiff {
 }
 
 interface D3TreemapProps {
+  highContrast?: boolean;
   root: TreemapNode;
   onSelect: (node: SelectedNode) => void;
   path?: TreemapNode[];
@@ -96,6 +98,7 @@ export function D3Treemap({
   onSelect,
   path: pathProp,
   onPathChange,
+  highContrast = false,
   diff = null,
 }: D3TreemapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -427,7 +430,9 @@ export function D3Treemap({
             : undefined;
           // Diverging scale replaces the category fill in diff mode; the
           // category pattern overlay stays as the secondary encoding.
-          const color = delta ? diffColor(delta) : resolveColor(data);
+          const color = delta ? diffColor(delta) : highContrast
+            ? CONTRAST_COLORS[data.meta?.category ?? "other"] ?? CONTRAST_COLORS.other
+            : resolveColor(data);
           const nodeId = `${data.id ?? data.name}-${node.x0}-${node.y0}`;
           const isHovered = hoveredId === nodeId;
           const isFocused = focusedId === nodeId;
@@ -508,10 +513,10 @@ export function D3Treemap({
                 width={width}
                 height={height}
                 fill={color}
-                stroke={isHovered || isFocused ? "#ffffff" : "#0B0E14"}
-                strokeWidth={isHovered || isFocused ? 2 : 1.5}
+                stroke={isHovered || isFocused ? "#ffffff" : highContrast ? "#dae4ff" : "#0B0E14"}
+                strokeWidth={isHovered || isFocused ? (highContrast ? 4 : 2) : 1.5}
                 rx={6}
-                opacity={reducedMotion ? 1 : isHovered || isFocused ? 1 : 0.92}
+                opacity={highContrast || reducedMotion ? 1 : isHovered || isFocused ? 1 : 0.92}
               />
               {(() => {
                 const patternId = getCategoryPatternId(data.meta?.category);
@@ -545,7 +550,7 @@ export function D3Treemap({
                 <text
                   x={10}
                   y={34}
-                  fill="rgba(255,255,255,0.65)"
+                  fill={highContrast ? "#ffffff" : "rgba(255,255,255,0.65)"}
                   fontSize={10}
                   fontFamily="monospace"
                   pointerEvents="none"
@@ -558,7 +563,7 @@ export function D3Treemap({
                   <text
                     x={10}
                     y={showIdentity ? 52 : 42}
-                    fill="rgba(255,255,255,0.9)"
+                    fill={highContrast ? "#ffffff" : "rgba(255,255,255,0.9)"}
                     fontSize={13}
                     fontWeight={600}
                     pointerEvents="none"
@@ -568,7 +573,7 @@ export function D3Treemap({
                   <text
                     x={10}
                     y={showIdentity ? 70 : 60}
-                    fill="rgba(255,255,255,0.65)"
+                    fill={highContrast ? "#ffffff" : "rgba(255,255,255,0.65)"}
                     fontSize={11}
                     pointerEvents="none"
                   >
@@ -578,7 +583,7 @@ export function D3Treemap({
                     <text
                       x={10}
                       y={showIdentity ? 88 : 78}
-                      fill="rgba(255,255,255,0.85)"
+                      fill={highContrast ? "#ffffff" : "rgba(255,255,255,0.85)"}
                       fontSize={11}
                       fontWeight={600}
                       pointerEvents="none"

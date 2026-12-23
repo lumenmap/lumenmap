@@ -2,9 +2,10 @@
 
 import { FlowView } from "@/components/dashboard/FlowView";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CATEGORY_COLORS,
+  CONTRAST_COLORS,
   TREEMAP_VIEWS,
   type TreemapViewId,
 } from "@/lib/constants";
@@ -145,7 +146,26 @@ function selectTreemapPayload(
   return treemaps[treemapView as "events" | "actors" | "actors_dest"];
 }
 
+const contrastKey = "lumenmap:treemap:high-contrast";
+
 export function NetworkTreemap() {
+  const [contrast, setContrast] = useState(false);
+  useEffect(() => {
+    try {
+      const enabled = localStorage.getItem(contrastKey) === "true";
+      if (enabled) queueMicrotask(() => setContrast(true));
+    } catch {
+      // Private browsing can disable persistence.
+    }
+  }, []);
+  function toggleContrast() {
+    setContrast(!contrast);
+    try {
+      localStorage.setItem(contrastKey, String(!contrast));
+    } catch {
+      // The current session still has the requested colors.
+    }
+  }
   const {
     data,
     isLoading,
@@ -252,6 +272,8 @@ export function NetworkTreemap() {
             ? "protocol TVL"
             : "operations";
 
+  const categoryMode = !isFlowView && metric !== "protocol_tvl" && !diffActive;
+  const highContrast = contrast && categoryMode;
   if (treemapView === "flow") {
     return <FlowView />;
   }
@@ -280,6 +302,12 @@ export function NetworkTreemap() {
             panelId={chartPanelId}
           />
         </div>
+        {categoryMode && (
+          <button type="button" aria-pressed={contrast} onClick={toggleContrast}
+            className="self-start rounded border border-white px-3 py-1 text-sm text-white focus-visible:outline-2 focus-visible:outline-offset-4 aria-pressed:bg-white aria-pressed:text-black">
+            High contrast
+          </button>
+        )}
         {!isFlowView ? <TreemapMetricSelector /> : null}
         {!isFlowView ? (
           <div className="flex flex-wrap items-center gap-3">
@@ -350,7 +378,8 @@ export function NetworkTreemap() {
                     width="14"
                     height="14"
                     rx="3"
-                    fill={CATEGORY_COLORS[item.key]}
+                    fill={highContrast ? CONTRAST_COLORS[item.key] : CATEGORY_COLORS[item.key]}
+                    stroke={highContrast ? "#dae4ff" : undefined}
                   />
                   {patternId ? (
                     <rect
@@ -439,6 +468,7 @@ export function NetworkTreemap() {
           <div key={`${period}-${treemapView}-${metric}-${[...excludedCategories].join(",")}-${selectedTag}`} className={CHART_FRAME_CLASS}>
             {!isEmpty ? (
               <D3Treemap
+                highContrast={highContrast}
                 root={filteredTreemap}
                 onSelect={setSelectedNode}
                 path={activeLevelPath}
