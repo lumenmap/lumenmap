@@ -11,6 +11,7 @@ import {
   type SearchResult,
 } from "@/lib/search";
 import { SHORTCUT_KEYS } from "@/lib/shortcuts";
+import { searchIdError, validSearchId } from "@/lib/search/strkey";
 import { cn, truncateAddress } from "@/lib/utils";
 
 function resultTypeBadge(type: SearchResult["type"]): string {
@@ -101,11 +102,12 @@ export function DashboardSearch() {
 
   // True while the debounced query has not caught up with the typed query;
   // the panel shows a "Searching…" status instead of stale results.
+  const idError = searchIdError(searchQuery);
   const pending = searchQuery !== debouncedQuery;
 
   const flatResults = useMemo(
-    () => pending ? [] : results.groups.flatMap((group) => group.results),
-    [pending, results],
+    () => pending || idError ? [] : results.groups.flatMap((group) => group.results),
+    [pending, idError, results],
   );
 
   // Derive a clamped active index so query changes never leave a stale cursor.
@@ -158,6 +160,7 @@ export function DashboardSearch() {
     }
     if (!["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) return;
 
+    if (idError) return;
     const keyboardResults = pending
       ? searchIndex(index, searchQuery).groups.flatMap((group) => group.results)
       : flatResults;
@@ -223,6 +226,7 @@ export function DashboardSearch() {
           type="search"
           role="combobox"
           data-testid="dashboard-search-input"
+          aria-invalid={Boolean(idError)}
           aria-expanded={showPanel}
           aria-controls={`${inputId}-listbox`}
           aria-autocomplete="list"
@@ -273,7 +277,9 @@ export function DashboardSearch() {
           role="listbox"
           id={`${inputId}-listbox`}
         >
-          {pending ? (
+          {idError ? (
+            <div role="alert" className="px-4 py-6 text-sm text-amber-200">{idError}</div>
+          ) : pending ? (
             <div className="px-4 py-6 text-sm text-zinc-400" role="status">
               Searching…
             </div>
@@ -318,7 +324,7 @@ export function DashboardSearch() {
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="truncate text-sm font-medium">
-                                  <HighlightedLabel label={result.label} spans={result.labelMatchSpans} />
+                                  {validSearchId(result.label) ? truncateAddress(result.label, 6) : <HighlightedLabel label={result.label} spans={result.labelMatchSpans} />}
                                 </span>
                                 <Badge variant="secondary" className="shrink-0">
                                   {resultTypeBadge(result.type)}
@@ -326,7 +332,7 @@ export function DashboardSearch() {
                               </div>
                               {result.subtitle ? (
                                 <p className="mt-0.5 truncate font-mono text-[11px] text-zinc-500">
-                                  {result.subtitle}
+                                  {validSearchId(result.subtitle) ? truncateAddress(result.subtitle, 6) : result.subtitle}
                                 </p>
                               ) : null}
                               {result.type === "asset" && result.issuer ? (
