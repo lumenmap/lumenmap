@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { ActivityHeatmap } from "@/components/dashboard/ActivityHeatmap";
 import { HourOfWeekHeatmap } from "@/components/dashboard/HourOfWeekHeatmap";
+import { WeekdayWeekendComparison } from "@/components/dashboard/WeekdayWeekendComparison";
 import { BarChart3 } from "lucide-react";
 
 /**
@@ -41,6 +42,7 @@ export function TemporalPatternsDisclosure() {
       <div className="mt-2 space-y-4">
         {/* Heatmaps retain their own loading and error handling */}
         <ActivityHeatmap />
+        <WeekdayWeekendComparison />
         <HourOfWeekHeatmap />
       </div>
     </details>

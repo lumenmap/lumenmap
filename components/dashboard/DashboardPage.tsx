@@ -22,6 +22,7 @@ import { TimeSeriesChart } from "@/components/dashboard/TimeSeriesChart";
 import { ClaimableVelocityChart } from "@/components/dashboard/ClaimableVelocityChart";
 import { ActivityHeatmap } from "@/components/dashboard/ActivityHeatmap";
 import { HourOfWeekHeatmap } from "@/components/dashboard/HourOfWeekHeatmap";
+import { WeekdayWeekendComparison } from "@/components/dashboard/WeekdayWeekendComparison";
 
 import { TemporalPatternsDisclosure } from "@/components/dashboard/TemporalPatternsDisclosure";
 import { AssetVolumePanel } from "@/components/dashboard/AssetVolumePanel";
@@ -241,6 +242,7 @@ function DashboardContent() {
                 <ProtocolScatterChart filter={filters.protocol} />
                 <ProtocolBarChart filter={filters.protocol} />
                 <ActivityHeatmap />
+                <WeekdayWeekendComparison />
                 <TimeSeriesChart />
                 <NetworkFeePressurePanel />
                 <HourOfWeekHeatmap />
