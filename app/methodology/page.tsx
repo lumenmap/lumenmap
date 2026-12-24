@@ -650,6 +650,23 @@ export default function MethodologyPage() {
             ))}
           </div>
         </section>
+
+        <section
+          id="weekday-weekend"
+          className="scroll-mt-24 space-y-3 rounded-xl border border-white/10 bg-black/20 p-5"
+        >
+          <h2 className="text-xl font-semibold text-white">
+            Weekday vs. weekend activity
+          </h2>
+          <p className="text-sm text-zinc-300">
+            Buckets are classified strictly along UTC 00:00–23:59 day boundaries:
+            Monday through Friday are grouped as weekdays, and Saturday through
+            Sunday are grouped as weekends. Local timezone and holiday calendars
+            are intentionally excluded so cross-region snapshots compare
+            identically. Windows covering fewer than seven UTC days display an
+            explicit partial-week coverage note.
+          </p>
+        </section>
       </div>
       <Glossary />
     </div>
