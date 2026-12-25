@@ -1,5 +1,10 @@
 import { getBigQueryClient, hasBigQueryCredentials } from "@/lib/hubble/client";
-import { getCached, setCache } from "@/lib/hubble/cache";
+import { getCached, getLastGoodCached, setCache } from "@/lib/hubble/cache";
+import {
+  executeWithBigQueryCircuit,
+  getCircuitBreakerSnapshot,
+} from "@/lib/hubble/circuit-breaker";
+import { BigQueryCircuitOpenError } from "@/lib/hubble/errors";
 import { isRollupEnabled } from "@/lib/hubble/rollups-config";
 import { rollupDailyTimeseriesQuery } from "@/lib/hubble/rollup-queries";
 import { buildTimeseries } from "@/lib/hubble/activity";
@@ -104,10 +109,12 @@ async function fetchTimeseriesRows(
       ? hourlyTimeseriesQuery
       : (isRollupEnabled() ? rollupDailyTimeseriesQuery() : dailyTimeseriesQuery);
 
-  const [rows] = await client.query({
-    query,
-    params: { start, end },
-  });
+  const [rows] = await executeWithBigQueryCircuit(() =>
+    client.query({
+      query,
+      params: { start, end },
+    }),
+  );
 
   return mapTimeseriesRows(rows as Record<string, unknown>[]);
 }
@@ -154,7 +161,21 @@ export async function getTimeseriesData(
     return cached;
   }
 
-  const rawRows = await fetchTimeseriesRows(start, end, granularity);
+  let rawRows: ReturnType<typeof mapTimeseriesRows>;
+  try {
+    rawRows = await fetchTimeseriesRows(start, end, granularity);
+  } catch (error) {
+    if (
+      error instanceof BigQueryCircuitOpenError ||
+      getCircuitBreakerSnapshot().state !== "closed"
+    ) {
+      const stale = getLastGoodCached<TimeseriesResponse>(cacheKey);
+      if (stale) {
+        return stale;
+      }
+    }
+    throw error;
+  }
   const timeseries = buildTimeseries(
     period,
     range.start,

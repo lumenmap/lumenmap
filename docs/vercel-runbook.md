@@ -25,6 +25,10 @@ BigQuery dry runs only and does not print credential material.
 | `BIGQUERY_DAILY_BUDGET_SOFT_RATIO` | Local, Preview, Production | Float (0–1] | `0.8` | Health soft-warns when used ÷ budget reaches this ratio. Core activity stays up. |
 | `BIGQUERY_DAILY_BUDGET_HARD_FAIL` | Local, Preview, Production | Boolean | `false` | When `true`, optional non-critical queries soft-fail once the daily budget is exceeded. Required KPIs still run. |
 | `BIGQUERY_CUSTOM_RANGE_SOFT_LIMIT_BYTES` | Local, Preview, Production | Positive integer (bytes) | `5368709120` (5 GiB) | Confirmation threshold for estimated activity scan bytes on ranges longer than seven days. |
+| `BIGQUERY_CIRCUIT_WINDOW_MS` | Local, Preview, Production | Positive integer (ms) | `60000` (60s) | Rolling sample window used by the BigQuery circuit breaker to measure query error rates. |
+| `BIGQUERY_CIRCUIT_MIN_SAMPLES` | Local, Preview, Production | Positive integer | `5` | Minimum sample count in the rolling window before error-rate spikes can open the circuit. |
+| `BIGQUERY_CIRCUIT_ERROR_RATE_THRESHOLD` | Local, Preview, Production | Float `(0, 1]` | `0.5` | Error-rate ratio within the rolling window that opens the BigQuery circuit breaker. |
+| `BIGQUERY_CIRCUIT_OPEN_MS` | Local, Preview, Production | Positive integer (ms) | `30000` (30s) | Cooldown duration while open before transitioning to `half_open` for a single recovery probe. |
 
 ### Explicit Environment Differences
 
@@ -106,6 +110,11 @@ If `GCP_SERVICE_ACCOUNT_KEY` is missing or corrupted:
 
 ### Daily BigQuery burn budget
 `GET /api/health?type=readiness` includes `checks.bytesBilled.dailyBudgetBytes`, `dailyUsedBytes`, `dailyRemainingBytes`, and `dailyBudgetStatus` (`ok` | `soft_warn` | `over`). Soft warnings degrade readiness without taking down core activity. Set `BIGQUERY_DAILY_BUDGET_HARD_FAIL=true` only when operators want optional enrichments to stop once the daily ceiling is crossed. The overview dashboard renders the same numbers as a burn line.
+
+### BigQuery upstream circuit breaker
+When upstream BigQuery job errors reach `BIGQUERY_CIRCUIT_ERROR_RATE_THRESHOLD` (default `0.5`) across at least `BIGQUERY_CIRCUIT_MIN_SAMPLES` (default `5`) queries in the `BIGQUERY_CIRCUIT_WINDOW_MS` (default `60000` ms) rolling window, the in-process circuit breaker opens for `BIGQUERY_CIRCUIT_OPEN_MS` (default `30000` ms) to prevent expensive retry stampedes:
+- **While `open`**: Activity and timeseries reads serve the last known-good cached snapshot when available; uncached requests fail fast with `503 UPSTREAM_CIRCUIT_OPEN` and a `Retry-After` header without exposing credentials or raw provider errors. `/api/health?type=readiness` skips the live `SELECT 1` ping and reports `checks.circuitBreaker.state = "open"` (`status: "degraded"`).
+- **Recovery (`half_open` -> `closed`)**: Once the cooldown elapses, the breaker transitions to `half_open` and allows a single probe query through while holding concurrent callers off. A successful probe closes the circuit and resets the rolling window; a failing probe re-opens the circuit for another cooldown interval.
 
 ### Public API latency SLOs
 `GET /api/health?type=readiness` includes a `latency` object when in-process route timing is enabled. Each key route reports `count`, `p50Ms`, `p95Ms`, `sloP95Ms`, and `withinSlo` from a rolling window (default 200 samples). Tracking is a cheap no-op in fixture mode (`LUMENMAP_DATA_SOURCE=fixture`) unless `LUMENMAP_LATENCY_SLO=1`. Live processes collect samples by default; set `LUMENMAP_LATENCY_SLO=0` to disable. Prometheus is not required.

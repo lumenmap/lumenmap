@@ -40,3 +40,20 @@ export function isBytesBilledLimitExceededError(error: unknown): boolean {
 
   return false;
 }
+
+export class BigQueryCircuitOpenError extends Error {
+  public readonly circuitState: "open" | "half_open";
+  public readonly retryAfterMs: number;
+
+  constructor(
+    circuitState: "open" | "half_open",
+    retryAfterMs: number,
+    message = "Upstream data warehouse circuit breaker is open. Please retry shortly.",
+  ) {
+    super(message);
+    this.name = "BigQueryCircuitOpenError";
+    this.circuitState = circuitState;
+    this.retryAfterMs = Math.max(0, Math.ceil(retryAfterMs));
+    Object.setPrototypeOf(this, BigQueryCircuitOpenError.prototype);
+  }
+}

@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { metrics } from "@/lib/telemetry/metrics";
 import { getActivityData, CredentialsMissingError, UpstreamQueryFailedError } from "@/lib/hubble/activity";
-import { BigQueryLimitExceededError } from "@/lib/hubble/errors";
+import {
+  BigQueryCircuitOpenError,
+  BigQueryLimitExceededError,
+} from "@/lib/hubble/errors";
 import { hasBigQueryCredentials } from "@/lib/hubble/client";
 import {
   estimateActivityBytes,
@@ -360,6 +363,27 @@ export async function handleActivityRequest(
       return NextResponse.json(body, { status: 503 });
     }
 
+    if (error instanceof BigQueryCircuitOpenError) {
+      logError({
+        event: "activity.request.error",
+        correlationId,
+        period: parsed.period,
+        durationMs: endTimer(timer),
+        errorClass: "provider",
+        errorMessage: error.message,
+      });
+      const retrySec = String(Math.max(1, Math.ceil(error.retryAfterMs / 1000)));
+      const body: ApiErrorResponse = {
+        code: "UPSTREAM_CIRCUIT_OPEN",
+        message: "Upstream analytics warehouse is temporarily unavailable. Please retry shortly.",
+      };
+      recordActivityResponseSize(parsed.period, "5xx", body);
+      return NextResponse.json(body, {
+        status: 503,
+        headers: { ...NO_STORE_HEADERS, "Retry-After": retrySec },
+      });
+    }
+
     if (error instanceof BigQueryLimitExceededError) {
       logError({
         event: "activity.request.error",
@@ -474,6 +498,17 @@ export async function handleRawActivityRequest(
       headers: activityCacheHeaders({ isPeriodComplete: data.isPeriodComplete }),
     });
   } catch (error) {
+    if (error instanceof BigQueryCircuitOpenError) {
+      const retrySec = String(Math.max(1, Math.ceil(error.retryAfterMs / 1000)));
+      return NextResponse.json(
+        {
+          code: "UPSTREAM_CIRCUIT_OPEN",
+          message: "Upstream analytics warehouse is temporarily unavailable. Please retry shortly.",
+        } satisfies ApiErrorResponse,
+        { status: 503, headers: { ...NO_STORE_HEADERS, "Retry-After": retrySec } },
+      );
+    }
+
     if (error instanceof BigQueryLimitExceededError) {
       return NextResponse.json(
         {

@@ -1,11 +1,16 @@
 import { getBigQueryClient } from "@/lib/hubble/client";
-import { getCached, setCache } from "@/lib/hubble/cache";
+import { getCached, getLastGoodCached, setCache } from "@/lib/hubble/cache";
+import {
+  executeWithBigQueryCircuit,
+  getCircuitBreakerSnapshot,
+} from "@/lib/hubble/circuit-breaker";
 import { getMaxBytesBilledLimit } from "@/lib/hubble/config";
 import {
   extractTotalBytesBilled,
   recordBytesBilled,
 } from "@/lib/hubble/bytes-billed-telemetry";
 import {
+  BigQueryCircuitOpenError,
   BigQueryLimitExceededError,
   isBytesBilledLimitExceededError,
 } from "@/lib/hubble/errors";
@@ -141,12 +146,15 @@ async function runQuery<T>(
   const limit = getMaxBytesBilledLimit();
 
   try {
-    const [job] = await client.createQueryJob({
-      query,
-      params,
-      maximumBytesBilled: limit.toString(),
+    const { job, rows } = await executeWithBigQueryCircuit(async () => {
+      const [createdJob] = await client.createQueryJob({
+        query,
+        params,
+        maximumBytesBilled: limit.toString(),
+      });
+      const [queryRows] = await createdJob.getQueryResults();
+      return { job: createdJob, rows: queryRows };
     });
-    const [rows] = await job.getQueryResults();
 
     let bytesBilled = 0;
     try {
@@ -751,7 +759,22 @@ export async function getActivityData(
     const end = range.end.toISOString();
 
     const fetchTimer = startTimer();
-    const raw = await fetchFromHubble(start, end, correlationId, period);
+    let raw: RawQueryResults;
+    try {
+      raw = await fetchFromHubble(start, end, correlationId, period);
+    } catch (error) {
+      const circuitOpen =
+        error instanceof BigQueryCircuitOpenError ||
+        getCircuitBreakerSnapshot().state !== "closed";
+      if (circuitOpen) {
+        const stale = getLastGoodCached<ActivityDataset>(cacheKey);
+        if (stale) {
+          logInfo({ event: "activity.circuit_breaker.stale_fallback", correlationId, period });
+          return stale;
+        }
+      }
+      throw error;
+    }
     logInfo({
       event: "activity.fetch.complete",
       correlationId,
