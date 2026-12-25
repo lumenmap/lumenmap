@@ -6,6 +6,10 @@ import {
 } from "@/lib/hubble/client";
 import { getCached } from "@/lib/hubble/cache";
 import {
+  getCircuitBreakerSnapshot,
+  type CircuitState,
+} from "@/lib/hubble/circuit-breaker";
+import {
   getBytesBilledDegradedThreshold,
   getBytesBilledWindowMinutes,
   getRollingBytesBilled,
@@ -68,6 +72,17 @@ type BytesBilledCheckResult = CheckResult & {
   dailyBudgetStatus: "ok" | "soft_warn" | "over";
 };
 
+type CircuitBreakerCheckResult = CheckResult & {
+  state: CircuitState;
+  failures: number;
+  totalSamples: number;
+  errorRate: number;
+  windowMs: number;
+  openDurationMs: number;
+  retryAfterMs: number;
+  openedAt: string | null;
+};
+
 async function withTimeout<T>(
   promise: Promise<T>,
   timeoutMs: number,
@@ -98,6 +113,15 @@ async function checkBigQuery(): Promise<CheckResult> {
       status: "degraded",
       latencyMs: Date.now() - start,
       message: "BigQuery credentials are not configured",
+    };
+  }
+
+  const circuit = getCircuitBreakerSnapshot();
+  if (circuit.state === "open") {
+    return {
+      status: "degraded",
+      latencyMs: Date.now() - start,
+      message: "BigQuery ping skipped while circuit breaker is open",
     };
   }
 
@@ -249,6 +273,44 @@ function checkBytesBilled(): BytesBilledCheckResult {
   };
 }
 
+function checkCircuitBreaker(): CircuitBreakerCheckResult {
+  const start = Date.now();
+  const snap = getCircuitBreakerSnapshot();
+
+  if (isFixtureMode() || snap.state === "closed") {
+    return {
+      status: "ok",
+      latencyMs: Date.now() - start,
+      message: "BigQuery circuit breaker is closed",
+      state: isFixtureMode() ? "closed" : snap.state,
+      failures: isFixtureMode() ? 0 : snap.failures,
+      totalSamples: isFixtureMode() ? 0 : snap.totalSamples,
+      errorRate: isFixtureMode() ? 0 : snap.errorRate,
+      windowMs: snap.windowMs,
+      openDurationMs: snap.openDurationMs,
+      retryAfterMs: 0,
+      openedAt: isFixtureMode() ? null : snap.openedAt,
+    };
+  }
+
+  return {
+    status: "degraded",
+    latencyMs: Date.now() - start,
+    message:
+      snap.state === "half_open"
+        ? "BigQuery circuit breaker is half-open awaiting recovery probe"
+        : "BigQuery circuit breaker is open due to elevated upstream error rate",
+    state: snap.state,
+    failures: snap.failures,
+    totalSamples: snap.totalSamples,
+    errorRate: snap.errorRate,
+    windowMs: snap.windowMs,
+    openDurationMs: snap.openDurationMs,
+    retryAfterMs: snap.retryAfterMs,
+    openedAt: snap.openedAt,
+  };
+}
+
 // ── Handler ────────────────────────────────────────────────────────────────
 
 async function handleHealthRequest(request: Request) {
@@ -273,12 +335,14 @@ async function handleHealthRequest(request: Request) {
     checkCache(),
   ]);
   const bytesBilled = checkBytesBilled();
+  const circuitBreaker = checkCircuitBreaker();
 
   const checks = {
     bigquery: bq,
     dataFiles: data,
     cache,
     bytesBilled,
+    circuitBreaker,
   };
   const anyUnavailable = Object.values(checks).some(
     (c) => c.status === "unavailable",
@@ -334,6 +398,20 @@ async function handleHealthRequest(request: Request) {
           dailyBudgetStatus: bytesBilled.dailyBudgetStatus,
           message:
             bytesBilled.status !== "ok" ? bytesBilled.message : undefined,
+        },
+        circuitBreaker: {
+          status: circuitBreaker.status,
+          latencyMs: circuitBreaker.latencyMs,
+          state: circuitBreaker.state,
+          failures: circuitBreaker.failures,
+          totalSamples: circuitBreaker.totalSamples,
+          errorRate: circuitBreaker.errorRate,
+          windowMs: circuitBreaker.windowMs,
+          openDurationMs: circuitBreaker.openDurationMs,
+          retryAfterMs: circuitBreaker.retryAfterMs,
+          openedAt: circuitBreaker.openedAt,
+          message:
+            circuitBreaker.status !== "ok" ? circuitBreaker.message : undefined,
         },
       },
     },

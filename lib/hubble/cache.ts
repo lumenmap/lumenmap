@@ -5,6 +5,9 @@ import { freshnessBroadcaster } from "@/lib/hubble/freshness";
 export const DEFAULT_CACHE_TTL_SECONDS = 900;
 export const MIN_CACHE_TTL_SECONDS = 1;
 export const MAX_CACHE_TTL_SECONDS = 86_400;
+const MAX_LAST_GOOD_ENTRIES = 64;
+
+const lastGoodCache = new Map<string, unknown>();
 
 export function parseCacheTtl(input?: unknown): number {
   if (input === undefined || input === null) {
@@ -39,7 +42,15 @@ export function setClock(clock: Clock): void {
 
 export function clearCache(): void {
   getCacheDriver().clear();
+  lastGoodCache.clear();
   freshnessBroadcaster.notifyCacheRotation(undefined, "cache_clear");
+}
+
+export function getLastGoodCached<T>(key: string): T | null {
+  if (!lastGoodCache.has(key)) {
+    return null;
+  }
+  return (lastGoodCache.get(key) as T) ?? null;
 }
 
 export function getCached<T>(
@@ -88,6 +99,15 @@ export function setCache(
     },
     validTtl,
   );
+  if (lastGoodCache.has(key)) {
+    lastGoodCache.delete(key);
+  } else if (lastGoodCache.size >= MAX_LAST_GOOD_ENTRIES) {
+    const oldestKey = lastGoodCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      lastGoodCache.delete(oldestKey);
+    }
+  }
+  lastGoodCache.set(key, data);
   pruneCache();
   freshnessBroadcaster.notifyCacheRotation([key], "cache_set");
 }

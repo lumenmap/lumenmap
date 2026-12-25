@@ -2,6 +2,7 @@ import {
   getBigQueryClient,
   hasBigQueryCredentials,
 } from "@/lib/hubble/client";
+import { executeWithBigQueryCircuit } from "@/lib/hubble/circuit-breaker";
 import { getMaxBytesBilledLimit } from "@/lib/hubble/config";
 import {
   extractTotalBytesBilled,
@@ -72,12 +73,15 @@ async function runQuery<T>(
   const limit = getMaxBytesBilledLimit();
 
   try {
-    const [job] = await client.createQueryJob({
-      query,
-      params,
-      maximumBytesBilled: limit.toString(),
+    const { job, rows } = await executeWithBigQueryCircuit(async () => {
+      const [createdJob] = await client.createQueryJob({
+        query,
+        params,
+        maximumBytesBilled: limit.toString(),
+      });
+      const [queryRows] = await createdJob.getQueryResults();
+      return { job: createdJob, rows: queryRows };
     });
-    const [rows] = await job.getQueryResults();
 
     let bytesBilled = 0;
     try {

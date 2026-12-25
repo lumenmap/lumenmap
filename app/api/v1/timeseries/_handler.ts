@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { BigQueryLimitExceededError } from "@/lib/hubble/errors";
+import {
+  BigQueryCircuitOpenError,
+  BigQueryLimitExceededError,
+} from "@/lib/hubble/errors";
 import { getTimeseriesData, getFixtureTimeseriesResponse, type TimeseriesGranularity } from "@/lib/hubble/timeseries-data";
 import { resolveDataSource } from "@/lib/data-source";
 import { isValidPeriod, PERIOD_OPTIONS } from "@/lib/periods";
@@ -148,6 +151,17 @@ export async function handleTimeseriesRequest(
       headers: activityCacheHeaders({ isPeriodComplete: data.isPeriodComplete }),
     });
   } catch (error) {
+    if (error instanceof BigQueryCircuitOpenError) {
+      const retrySec = String(Math.max(1, Math.ceil(error.retryAfterMs / 1000)));
+      return NextResponse.json(
+        {
+          code: "UPSTREAM_CIRCUIT_OPEN",
+          message: "Upstream analytics warehouse is temporarily unavailable. Please retry shortly.",
+        } satisfies ApiErrorResponse,
+        { status: 503, headers: { ...NO_STORE_HEADERS, "Retry-After": retrySec } },
+      );
+    }
+
     if (error instanceof BigQueryLimitExceededError) {
       logError({
         event: "timeseries.request.error",
