@@ -240,6 +240,7 @@ scripts/
 | `npm run typecheck` | TypeScript check (`tsc --noEmit`) |
 | `npm test` | Unit/integration tests |
 | `npm run smoke` | Post-deploy smoke check |
+| `npm run lighthouse` | Lighthouse CI smoke on the fixture homepage (run `build` first); see [docs/lighthouse-ci.md](docs/lighthouse-ci.md) |
 | `npm run test:hubble` | Smoke-tests all BigQuery queries (requires GCP) |
 | `npm run sync:directory` | Pulls entity labels from Stellar Expert |
 | `npm run entities:validate` | Check curated entity addresses and required fields |

@@ -38,3 +38,6 @@ gcp-sa.json
 /playwright-report/
 /playwright/.cache/
 storybook-static
+
+# Lighthouse CI reports (npm run lighthouse)
+.lighthouseci/
