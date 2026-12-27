@@ -28,6 +28,8 @@
     "test:usdc": "npx tsx scripts/test-usdc-metric.mjs",
     "test:issues": "npx tsx scripts/validate-yaml-templates.mjs",
     "smoke": "node scripts/smoke-check.mjs",
+    "bundle:check": "node scripts/check-bundle-budget.mjs",
+    "test:bundle-budget": "node --test scripts/check-bundle-budget.test.mjs",
     "test:e2e:ui": "playwright test --ui",
     "test:freshness": "node --test scripts/test-freshness.mjs",
     "test:visual": "npx tsx scripts/test-visual-regression.mjs",
