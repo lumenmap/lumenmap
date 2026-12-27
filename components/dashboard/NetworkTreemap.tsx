@@ -473,6 +473,7 @@ export function NetworkTreemap() {
                 onSelect={setSelectedNode}
                 path={activeLevelPath}
                 onPathChange={setActiveLevelPath}
+                selectedNodeId={selectedNode?.meta?.nodeId ?? null}
                 diff={
                   diffIndex
                     ? {
