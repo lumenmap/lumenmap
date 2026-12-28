@@ -43,6 +43,12 @@ import { NetworkNoticeToast } from "@/components/dashboard/NetworkNoticeToast";
 import { KeyboardShortcuts } from "@/components/dashboard/KeyboardShortcuts";
 import { AnomalyBanner } from "@/components/dashboard/AnomalyBanner";
 import { WhatChangedCard } from "@/components/dashboard/WhatChangedCard";
+import {
+  ReducedDataNotice,
+  ReducedDataToggle,
+  SecondaryContent,
+} from "@/components/dashboard/ReducedDataMode";
+import { useReducedData } from "@/lib/hooks/useReducedData";
 import { useEffect, useState } from "react";
 import {
   detectKpiAnomalies,
@@ -111,6 +117,10 @@ function DashboardContent() {
   const { selectedNode, network, metric, setMetric, readOnly, snapshot } =
     useDashboard();
   const metricSupported = isMetricSupportedOnNetwork(metric, network);
+  // Reduced-data mode (#702) keeps KPIs, the treemap and error states, and
+  // skips the secondary charts. Frozen snapshots are left as recorded.
+  const reducedData = useReducedData();
+  const reduced = !readOnly && reducedData.reduced;
 
   return (
     <>
@@ -147,6 +157,12 @@ function DashboardContent() {
         <div className={`flex items-center gap-3 ${readOnly ? "pointer-events-none opacity-70" : ""}`}>
           <FreshnessIndicator />
           <PeriodSelector />
+          {readOnly ? null : (
+            <ReducedDataToggle
+              reduced={reducedData.reduced}
+              onChange={reducedData.setReduced}
+            />
+          )}
         </div>
       </header>
 
@@ -163,6 +179,13 @@ function DashboardContent() {
 
       <ActivityErrorBanner />
       <HorizonFallbackNotice />
+
+      {reduced ? (
+        <ReducedDataNotice
+          source={reducedData.source}
+          onShowAll={() => reducedData.setReduced(false)}
+        />
+      ) : null}
 
       {readOnly ? null : <SavedViewsControls />}
 
@@ -193,11 +216,15 @@ function DashboardContent() {
       {readOnly ? null : <AddressComparisonPanel />}
       <KpiCards />
       {!readOnly && <FilterPresets filters={filters} change={setFilters} />}
-      <AccountLifecyclePanel />
+      <SecondaryContent reduced={reduced}>
+        <AccountLifecyclePanel />
+      </SecondaryContent>
 
       {readOnly ? null : <WatchlistPanel />}
 
-      <ProtocolHealthScorecards />
+      <SecondaryContent reduced={reduced}>
+        <ProtocolHealthScorecards />
+      </SecondaryContent>
 
       <main id="dashboard-content" tabIndex={-1} aria-label="Network visualization" className="flex flex-col gap-6 focus-visible:outline-2 focus-visible:outline-white">
       {/* Primary visualization */}
@@ -217,7 +244,7 @@ function DashboardContent() {
       </div>
 
       {/* Supporting charts - tabbed section */}
-      {readOnly ? null : (
+      {readOnly || reduced ? null : (
       <TabbedSection
         tabs={[
           {
