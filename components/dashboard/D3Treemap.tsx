@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  useId,
 } from "react";
 import { hierarchy, treemap, treemapSquarify } from "d3-hierarchy";
 import type { HierarchyNode } from "d3-hierarchy";
@@ -34,6 +35,12 @@ import {
   truncateAddress,
   useReducedMotion,
 } from "@/lib/utils";
+import {
+  TILE_LABEL_PADDING_X,
+  planTileLabel,
+  tileLabelWidth,
+  truncateLabel,
+} from "@/lib/treemap-labels";
 import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/components/dashboard/DashboardProvider";
 
@@ -56,6 +63,11 @@ interface D3TreemapProps {
   onPathChange?: (path: TreemapNode[]) => void;
   /** Present when the diff overlay is active; null hides diff encoding. */
   diff?: TreemapTileDiff | null;
+  /**
+   * `meta.nodeId` of the tile shown in the detail panel. That tile keeps a
+   * truncated label even below the normal label size threshold.
+   */
+  selectedNodeId?: string | null;
 }
 
 interface LayoutNode extends HierarchyNode<TreemapNode> {
@@ -100,6 +112,7 @@ export function D3Treemap({
   onPathChange,
   highContrast = false,
   diff = null,
+  selectedNodeId = null,
 }: D3TreemapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<HTMLDivElement>(null);
@@ -120,6 +133,8 @@ export function D3Treemap({
     [onPathChange, pathProp, uncontrolledPath],
   );
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // useId() contains ":" which is awkward inside url(#...) references.
+  const clipPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const [tooltip, setTooltip] = useState<TooltipData | null>(null);
   const reducedMotion = useReducedMotion();
   const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -413,7 +428,7 @@ export function D3Treemap({
           }
           .focus-ring { display: none; }
         `}</style>
-        {leaves.map((node) => {
+        {leaves.map((node, tileIndex) => {
           const width = node.x1 - node.x0;
           const height = node.y1 - node.y0;
           const data = node.data;
@@ -437,10 +452,25 @@ export function D3Treemap({
           const isHovered = hoveredId === nodeId;
           const isFocused = focusedId === nodeId;
           const identity = original.meta?.id ?? original.id;
-          const showLabel = width > 72 && height > 44;
-          const showIdentity =
-            Boolean(identity) && width > 100 && height > 72 && showLabel;
-          const showValue = width > 110 && height > (showIdentity ? 88 : 64);
+          const isSelected =
+            selectedNodeId != null &&
+            selectedNodeId === (data.id ?? data.name);
+          // Small tiles hide or truncate their label instead of painting over
+          // neighbouring tiles; the full name stays in the tooltip, the
+          // aria-label and the data table (issue #703).
+          const labelPlan = planTileLabel({
+            name: data.name,
+            width,
+            height,
+            selected: isSelected,
+            hasIdentity: Boolean(identity),
+            nameSuffix: delta?.kind === "new" ? " · NEW" : "",
+          });
+          const showLabel = labelPlan.name !== null;
+          const showIdentity = labelPlan.showIdentity;
+          const showValue = labelPlan.showValue;
+          const labelWidth = tileLabelWidth(width);
+          const clipId = `tile-clip-${clipPrefix}-${tileIndex}`;
 
           const canDrill = Boolean(original?.children?.length);
 
@@ -459,6 +489,10 @@ export function D3Treemap({
               id={`node-${data.id ?? data.name}`}
               data-testid="treemap-tile"
               data-node-name={data.name}
+              data-label-state={
+                !showLabel ? "hidden" : labelPlan.nameTruncated ? "truncated" : "full"
+              }
+              data-selected={isSelected ? "true" : undefined}
               {...(delta
                 ? {
                     "data-diff-kind": delta.kind,
@@ -531,19 +565,22 @@ export function D3Treemap({
                   />
                 ) : null;
               })()}
+              {/* Hard guarantee that no label line paints outside its tile. */}
+              <clipPath id={clipId}>
+                <rect width={Math.max(0, width)} height={Math.max(0, height)} rx={6} />
+              </clipPath>
+              <g clipPath={`url(#${clipId})`} pointerEvents="none">
               {showLabel ? (
                 <text
-                  x={10}
+                  data-testid="treemap-tile-label"
+                  x={TILE_LABEL_PADDING_X}
                   y={18}
                   fill="#ffffff"
-                  fontSize={showValue ? 14 : 12}
+                  fontSize={labelPlan.nameFontSize}
                   fontWeight={700}
                   pointerEvents="none"
                 >
-                  {width < 130 && data.name.length > 14
-                    ? `${data.name.slice(0, 12)}…`
-                    : data.name}
-                  {delta?.kind === "new" && width > 150 ? " · NEW" : ""}
+                  {labelPlan.name}
                 </text>
               ) : null}
               {showIdentity && identity ? (
@@ -555,7 +592,10 @@ export function D3Treemap({
                   fontFamily="monospace"
                   pointerEvents="none"
                 >
-                  {truncateAddress(identity, 5)}
+                  {
+                    truncateLabel(truncateAddress(identity, 5), labelWidth, 10, "mono")
+                      .text
+                  }
                 </text>
               ) : null}
               {showValue ? (
@@ -568,7 +608,14 @@ export function D3Treemap({
                     fontWeight={600}
                     pointerEvents="none"
                   >
-                    {formatNumber(value)} {metricUnitSuffix}
+                    {
+                      truncateLabel(
+                        `${formatNumber(value)} ${metricUnitSuffix}`.trim(),
+                        labelWidth,
+                        13,
+                        "bold",
+                      ).text
+                    }
                   </text>
                   <text
                     x={10}
@@ -595,6 +642,7 @@ export function D3Treemap({
                   ) : null}
                 </>
               ) : null}
+              </g>
               {/* <title> provides tooltip on pointer hover and is read by screen readers
                   as a fallback description for tiles that are too small to display text */}
               <title>
