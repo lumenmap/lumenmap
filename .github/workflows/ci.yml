@@ -23,3 +23,6 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run test:bundle-budget
+      # Client JS budget for the dashboard route; see docs/bundle-budget.md.
+      - run: npm run bundle:check

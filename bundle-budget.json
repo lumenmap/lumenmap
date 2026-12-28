@@ -1,0 +1,9 @@
+{
+  "route": "/",
+  "maxGzipKb": 1230,
+  "baseline": {
+    "gzipKb": 1169.1,
+    "recorded": "2026-12-27",
+    "note": "First measurement when the check was added (issue #704). Budget is the baseline plus about 5% headroom."
+  }
+}
