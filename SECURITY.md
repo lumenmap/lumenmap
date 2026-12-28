@@ -1,5 +1,9 @@
 # Security Policy
 
+## Vulnerability Reporting
+
+Security metadata is published at [/.well-known/security.txt](/.well-known/security.txt). Please report vulnerabilities privately via [GitHub Security Advisories](https://github.com/lumenmap/lumenmap/security/advisories/new).
+
 ## Secret Scanning and Push Protection
 
 This repository relies on GitHub Secret Scanning and Push Protection to prevent accidental leaks of credentials, API keys, and other sensitive information.
