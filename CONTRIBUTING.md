@@ -242,6 +242,7 @@ scripts/
 | `npm run smoke` | Post-deploy smoke check |
 | `npm run bundle:check` | Client JS budget for the dashboard route (run `build` first); see [docs/bundle-budget.md](docs/bundle-budget.md) |
 | `npm run test:bundle-budget` | Tests for the bundle budget script |
+| `npm run lighthouse` | Lighthouse CI smoke on the fixture homepage (run `build` first); see [docs/lighthouse-ci.md](docs/lighthouse-ci.md) |
 | `npm run test:hubble` | Smoke-tests all BigQuery queries (requires GCP) |
 | `npm run sync:directory` | Pulls entity labels from Stellar Expert |
 | `npm run entities:validate` | Check curated entity addresses and required fields |

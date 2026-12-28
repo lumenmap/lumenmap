@@ -30,6 +30,7 @@
     "smoke": "node scripts/smoke-check.mjs",
     "bundle:check": "node scripts/check-bundle-budget.mjs",
     "test:bundle-budget": "node --test scripts/check-bundle-budget.test.mjs",
+    "lighthouse": "npx --yes @lhci/cli@0.18.0 autorun --config=lighthouserc.cjs",
     "test:e2e:ui": "playwright test --ui",
     "test:freshness": "node --test scripts/test-freshness.mjs",
     "test:visual": "npx tsx scripts/test-visual-regression.mjs",
