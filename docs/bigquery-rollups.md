@@ -9,7 +9,7 @@ To mitigate this, LumenMap supports pre-aggregated scheduled rollups and materia
 
 ## Hot Paths & Rollup Schemas
 
-All DDL and scheduled query scripts are maintained under [`sql/rollups/`](../../sql/rollups/):
+All DDL and scheduled query scripts are maintained under [`sql/rollups/`](../sql/rollups/):
 
 ### 1. Daily Operations Summary (`sql/rollups/daily_ops_summary.sql`)
 - **Table / Materialized View**: `lumenmap_rollups.daily_ops_summary`
